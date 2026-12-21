@@ -1,0 +1,160 @@
+import { NextResponse } from "next/server";
+import { computeWeekSummary } from "@/lib/calculations";
+import {
+  addVariableExpense,
+  deleteVariableExpense,
+  deleteWeek,
+  getSettings,
+  getWeekById,
+  redoWeekChange,
+  saveDailyItemSales,
+  saveDailyRevenue,
+  setVariableCategoryTotal,
+  syncWeekMenuFromSettings,
+  toggleWeekStatus,
+  undoWeekChange,
+  updateFixedCostItem,
+} from "@/lib/repository";
+import {
+  addVariableExpenseSchema,
+  dailyRevenueSchema,
+  itemSalesUpdateSchema,
+  setVariableCategoryTotalSchema,
+  updateFixedCostSchema,
+} from "@/lib/validation";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(
+  _req: Request,
+  context: { params: Promise<{ weekId: string }> }
+) {
+  try {
+    const { weekId } = await context.params;
+    const [settings, week] = await Promise.all([getSettings(), getWeekById(weekId)]);
+    if (!week) {
+      return NextResponse.json({ error: "Week not found." }, { status: 404 });
+    }
+    return NextResponse.json({
+      week,
+      summary: computeWeekSummary(week, settings.variableCategories),
+    });
+  } catch (error) {
+    console.error("GET /api/weeks/[weekId] error:", error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to load week." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(
+  req: Request,
+  context: { params: Promise<{ weekId: string }> }
+) {
+  try {
+    const { weekId } = await context.params;
+    const body = await req.json();
+    const settings = await getSettings();
+    let result;
+
+    switch (body?.action) {
+      case "revenue": {
+        const parsed = dailyRevenueSchema.safeParse(body.payload);
+        if (!parsed.success) {
+          return NextResponse.json({ error: "Invalid revenue input.", details: parsed.error.flatten() }, { status: 400 });
+        }
+        result = await saveDailyRevenue(weekId, parsed.data);
+        break;
+      }
+      case "itemSales": {
+        const parsed = itemSalesUpdateSchema.safeParse(body.payload);
+        if (!parsed.success) {
+          return NextResponse.json({ error: "Invalid item sales input.", details: parsed.error.flatten() }, { status: 400 });
+        }
+        result = await saveDailyItemSales(weekId, parsed.data);
+        break;
+      }
+      case "addExpense": {
+        const parsed = addVariableExpenseSchema.safeParse(body.payload);
+        if (!parsed.success) {
+          return NextResponse.json({ error: "Invalid expense input.", details: parsed.error.flatten() }, { status: 400 });
+        }
+        result = await addVariableExpense(weekId, parsed.data);
+        break;
+      }
+      case "deleteExpense": {
+        const expenseId = String(body.payload?.expenseId ?? "");
+        if (!expenseId) {
+          return NextResponse.json({ error: "expenseId is required." }, { status: 400 });
+        }
+        result = await deleteVariableExpense(weekId, expenseId);
+        break;
+      }
+      case "setCategoryTotal": {
+        const parsed = setVariableCategoryTotalSchema.safeParse(body.payload);
+        if (!parsed.success) {
+          return NextResponse.json({ error: "Invalid category total input.", details: parsed.error.flatten() }, { status: 400 });
+        }
+        result = await setVariableCategoryTotal(weekId, parsed.data);
+        break;
+      }
+      case "updateFixedCost": {
+        const parsed = updateFixedCostSchema.safeParse(body.payload);
+        if (!parsed.success) {
+          return NextResponse.json({ error: "Invalid fixed cost input.", details: parsed.error.flatten() }, { status: 400 });
+        }
+        result = await updateFixedCostItem(weekId, parsed.data);
+        break;
+      }
+      case "toggleStatus": {
+        result = await toggleWeekStatus(weekId);
+        break;
+      }
+      case "syncMenu": {
+        result = await syncWeekMenuFromSettings(weekId);
+        break;
+      }
+      case "undo": {
+        result = await undoWeekChange(weekId);
+        break;
+      }
+      case "redo": {
+        result = await redoWeekChange(weekId);
+        break;
+      }
+      default:
+        return NextResponse.json({ error: "Unknown action." }, { status: 400 });
+    }
+
+    return NextResponse.json({
+      week: result.week,
+      nextWeek: "nextWeek" in result ? result.nextWeek : undefined,
+      actionLabel: result.actionLabel,
+      summary: computeWeekSummary(result.week, settings.variableCategories),
+    });
+  } catch (error) {
+    console.error("PATCH /api/weeks/[weekId] error:", error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to update week." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(
+  _req: Request,
+  context: { params: Promise<{ weekId: string }> }
+) {
+  try {
+    const { weekId } = await context.params;
+    await deleteWeek(weekId);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("DELETE /api/weeks/[weekId] error:", error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to delete week." },
+      { status: 500 }
+    );
+  }
+}
