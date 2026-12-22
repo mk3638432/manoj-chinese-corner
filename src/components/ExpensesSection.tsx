@@ -545,19 +545,35 @@ export function ExpensesSection({
                         className="tabular-nums w-20 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-right text-sm font-medium text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none disabled:opacity-60"
                       />
                       {isDirty ? (
-                        <button
-                          type="button"
-                          onClick={() => saveFixed(item.key, Number(draftVal))}
-                          disabled={savingFixed === item.key}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
-                          title="Save weekly fixed cost"
-                        >
-                          {savingFixed === item.key ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Check className="h-3.5 w-3.5" />
-                          )}
-                        </button>
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => saveFixed(item.key, Number(draftVal))}
+                            disabled={savingFixed === item.key}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
+                            title="Save weekly fixed cost"
+                          >
+                            {savingFixed === item.key ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Check className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFixedDrafts((prev) => {
+                                const copy = { ...prev };
+                                delete copy[item.key];
+                                return copy;
+                              })
+                            }
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                            title="Cancel change"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       ) : !disabled ? (
                         <>
                           <button

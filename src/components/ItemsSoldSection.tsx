@@ -155,19 +155,29 @@ export function ItemsSoldSection({
           </div>
 
           {dirtyCount > 0 && (
-            <button
-              type="button"
-              disabled={disabled || saving}
-              onClick={view === "counter" && selectedDay ? () => saveDay(selectedDay.date) : saveAllDirty}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-60"
-            >
-              {saving ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Check className="h-3.5 w-3.5" />
-              )}
-              Save Changes
-            </button>
+            <>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => setLocalSales({})}
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={disabled || saving}
+                onClick={view === "counter" && selectedDay ? () => saveDay(selectedDay.date) : saveAllDirty}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-60"
+              >
+                {saving ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Check className="h-3.5 w-3.5" />
+                )}
+                Save Changes
+              </button>
+            </>
           )}
           {savedFlag && dirtyCount === 0 && (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
