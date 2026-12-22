@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { countPendingUsers, getAccessUser, getOwnerEmail, isAuthConfigured } from "@/lib/access";
+import { countPendingUsers, getAccessUser, getOwnerEmail, isAuthConfigured, isOwnerEmail } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +24,7 @@ export async function GET() {
 
   const accessUser = await getAccessUser(email);
   const isOwner =
-    email === getOwnerEmail() || accessUser?.role === "owner";
+    isOwnerEmail(email) || accessUser?.role === "owner";
   const pendingCount =
     isOwner && accessUser?.status === "approved" ? await countPendingUsers() : 0;
 

@@ -1,6 +1,6 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
-import { getOwnerEmail, recordGoogleLogin } from "@/lib/access";
+import { isOwnerEmail, recordGoogleLogin } from "@/lib/access";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
@@ -28,7 +28,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.email = user.email.trim().toLowerCase();
         token.name = user.name;
         token.picture = user.image;
-        token.isOwner = token.email === getOwnerEmail();
+        token.isOwner = isOwnerEmail(token.email as string);
       }
       return token;
     },

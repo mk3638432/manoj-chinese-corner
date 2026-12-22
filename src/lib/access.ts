@@ -11,8 +11,17 @@ import {
 
 const LOCAL_ACCESS_PATH = path.join(process.cwd(), ".data", "access-users.json");
 
+const PRIMARY_OWNER_EMAIL = "mk3638432@gmail.com";
+
 export function getOwnerEmail(): string {
-  return (process.env.OWNER_EMAIL?.trim() || "mk3638432@gmail.com").toLowerCase();
+  const raw = process.env.OWNER_EMAIL?.trim().replace(/^["']|["']$/g, "").trim();
+  return (raw || PRIMARY_OWNER_EMAIL).toLowerCase();
+}
+
+export function isOwnerEmail(email: string | null | undefined): boolean {
+  if (!email) return false;
+  const normalized = email.trim().toLowerCase();
+  return normalized === PRIMARY_OWNER_EMAIL || normalized === getOwnerEmail();
 }
 
 export function isAuthConfigured(): boolean {
@@ -57,7 +66,7 @@ export async function getAccessUser(email: string): Promise<AccessUser | null> {
   const normalized = email.trim().toLowerCase();
   if (!normalized) return null;
 
-  if (normalized === getOwnerEmail()) {
+  if (isOwnerEmail(normalized)) {
     return {
       email: normalized,
       status: "approved",
@@ -82,7 +91,7 @@ export async function recordGoogleLogin(input: {
   image?: string | null;
 }): Promise<AccessUser> {
   const email = input.email.trim().toLowerCase();
-  const isOwner = email === getOwnerEmail();
+  const isOwner = isOwnerEmail(email);
   const now = new Date();
 
   if (isMongoConfigured()) {
@@ -198,7 +207,7 @@ export async function preApproveOrUpdateUser(input: {
   role?: AccessRole;
 }): Promise<AccessUser> {
   const email = input.email.trim().toLowerCase();
-  const isOwner = email === getOwnerEmail();
+  const isOwner = isOwnerEmail(email);
   const status: AccessStatus = isOwner ? "approved" : input.status;
   const role: AccessRole = isOwner ? "owner" : (input.role ?? "staff");
 
@@ -236,7 +245,7 @@ export async function preApproveOrUpdateUser(input: {
 
 export async function removeAccessUser(email: string): Promise<void> {
   const normalized = email.trim().toLowerCase();
-  if (normalized === getOwnerEmail()) {
+  if (isOwnerEmail(normalized)) {
     throw new Error("Owner account cannot be removed.");
   }
 

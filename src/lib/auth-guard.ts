@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { getAccessUser, getOwnerEmail, isAuthConfigured } from "@/lib/access";
+import { getAccessUser, isAuthConfigured, isOwnerEmail } from "@/lib/access";
 import type { AccessUser } from "@/lib/access-models";
 
 export interface GuardResult {
@@ -56,7 +56,7 @@ export async function requireApprovedSession(): Promise<GuardResult | GuardFailu
 export async function requireOwnerSession(): Promise<GuardResult | GuardFailure> {
   const result = await requireApprovedSession();
   if (!result.ok) return result;
-  if (result.user.role !== "owner" && result.user.email !== getOwnerEmail()) {
+  if (result.user.role !== "owner" && !isOwnerEmail(result.user.email)) {
     return {
       ok: false,
       response: NextResponse.json({ error: "Owner access required." }, { status: 403 }),
