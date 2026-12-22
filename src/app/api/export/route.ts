@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireApprovedSession } from "@/lib/auth-guard";
 import { computeWeekSummary } from "@/lib/calculations";
 import { exportFullBackup } from "@/lib/repository";
 
@@ -13,6 +14,9 @@ function csvEscape(val: string | number): string {
 }
 
 export async function GET(req: Request) {
+  const guard = await requireApprovedSession();
+  if (!guard.ok) return guard.response;
+
   try {
     const url = new URL(req.url);
     const format = url.searchParams.get("format") ?? "json";

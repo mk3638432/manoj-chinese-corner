@@ -1,13 +1,14 @@
 "use client";
 
 import { AppShell } from "./AppShell";
+import { AuthGate } from "./AuthGate";
 import { useLedgerData, type LedgerData } from "@/lib/queries";
 
 interface LedgerPageWrapperProps {
   children: (data: LedgerData) => React.ReactNode;
 }
 
-export function LedgerPageWrapper({ children }: LedgerPageWrapperProps) {
+function AuthenticatedLedgerContent({ children }: LedgerPageWrapperProps) {
   const { data, isLoading, isError, error, refetch } = useLedgerData();
 
   if (isError && !data) {
@@ -55,8 +56,21 @@ export function LedgerPageWrapper({ children }: LedgerPageWrapperProps) {
   }
 
   return (
-    <AppShell mode={data.mode} businessName={data.settings.businessName}>
+    <AppShell
+      mode={data.mode}
+      businessName={data.settings.businessName}
+      userEmail={data.user?.email}
+      pendingCount={data.pendingCount}
+    >
       {children(data)}
     </AppShell>
+  );
+}
+
+export function LedgerPageWrapper({ children }: LedgerPageWrapperProps) {
+  return (
+    <AuthGate>
+      <AuthenticatedLedgerContent>{children}</AuthenticatedLedgerContent>
+    </AuthGate>
   );
 }

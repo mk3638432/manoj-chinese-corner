@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireApprovedSession } from "@/lib/auth-guard";
 import { computeWeekSummary } from "@/lib/calculations";
 import { createWeek, getSettings, getStorageMode, listWeeks } from "@/lib/repository";
 import { createWeekSchema } from "@/lib/validation";
@@ -6,6 +7,9 @@ import { createWeekSchema } from "@/lib/validation";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const guard = await requireApprovedSession();
+  if (!guard.ok) return guard.response;
+
   try {
     const [settings, weeks] = await Promise.all([getSettings(), listWeeks()]);
     return NextResponse.json({
@@ -26,6 +30,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const guard = await requireApprovedSession();
+  if (!guard.ok) return guard.response;
+
   try {
     const body = await req.json();
     const parsed = createWeekSchema.safeParse(body);

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireApprovedSession } from "@/lib/auth-guard";
 import { computeWeekSummary } from "@/lib/calculations";
 import {
   addFixedCostPayment,
@@ -32,6 +33,9 @@ export async function GET(
   _req: Request,
   context: { params: Promise<{ weekId: string }> }
 ) {
+  const guard = await requireApprovedSession();
+  if (!guard.ok) return guard.response;
+
   try {
     const { weekId } = await context.params;
     const [settings, week] = await Promise.all([getSettings(), getWeekById(weekId)]);
@@ -55,6 +59,9 @@ export async function PATCH(
   req: Request,
   context: { params: Promise<{ weekId: string }> }
 ) {
+  const guard = await requireApprovedSession();
+  if (!guard.ok) return guard.response;
+
   try {
     const { weekId } = await context.params;
     const body = await req.json();
@@ -165,6 +172,9 @@ export async function DELETE(
   _req: Request,
   context: { params: Promise<{ weekId: string }> }
 ) {
+  const guard = await requireApprovedSession();
+  if (!guard.ok) return guard.response;
+
   try {
     const { weekId } = await context.params;
     await deleteWeek(weekId);

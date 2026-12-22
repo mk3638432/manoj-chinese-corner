@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
+import { requireApprovedSession } from "@/lib/auth-guard";
 import { getSettings, getStorageMode, updateSettings } from "@/lib/repository";
 import { updateSettingsSchema } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const guard = await requireApprovedSession();
+  if (!guard.ok) return guard.response;
+
   try {
     const settings = await getSettings();
     return NextResponse.json({ mode: getStorageMode(), settings });
@@ -18,6 +22,9 @@ export async function GET() {
 }
 
 export async function PATCH(req: Request) {
+  const guard = await requireApprovedSession();
+  if (!guard.ok) return guard.response;
+
   try {
     const body = await req.json();
     const parsed = updateSettingsSchema.safeParse(body);

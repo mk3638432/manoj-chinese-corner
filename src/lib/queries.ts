@@ -1,12 +1,15 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { AccessUser } from "./access-models";
 import type { AppSettings, StorageMode, WeekRecord } from "./types";
 
 export interface LedgerData {
   mode: StorageMode;
   settings: AppSettings;
   weeks: WeekRecord[];
+  user?: AccessUser;
+  pendingCount?: number;
 }
 
 export const LEDGER_QUERY_KEY = ["ledger"] as const;
