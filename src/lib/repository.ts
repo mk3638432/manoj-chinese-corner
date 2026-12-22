@@ -22,6 +22,13 @@ import { addDaysISO, formatINR, formatTinyDate, getSundayOfWeek, getTodayIST, ma
 
 const MAX_HISTORY = 20;
 
+declare global {
+  // eslint-disable-next-line no-var
+  var _mongoSeededOnce: boolean | undefined;
+  // eslint-disable-next-line no-var
+  var _lastEnsuredWeekDate: string | undefined;
+}
+
 type LocalWeekRecord = WeekRecord & {
   undoStack?: StoredHistoryEntry[];
   redoStack?: StoredHistoryEntry[];
@@ -131,6 +138,8 @@ async function writeLocalStore(store: LocalStore): Promise<void> {
 
 async function ensureMongoSeeded(): Promise<void> {
   await connectMongo();
+  if (global._mongoSeededOnce) return;
+
   let settingsDoc = await SettingsModel.findById("default").lean();
   if (!settingsDoc) {
     const initial = createInitialSettings();
@@ -158,12 +167,15 @@ async function ensureMongoSeeded(): Promise<void> {
       notes: seedWeek.notes,
       menuSnapshot: seedWeek.menuSnapshot,
       fixedCosts: seedWeek.fixedCosts,
+      fixedCostPayments: [],
       variableExpenses: seedWeek.variableExpenses,
       dailyEntries: seedWeek.dailyEntries,
       undoStack: [],
       redoStack: [],
     });
   }
+
+  global._mongoSeededOnce = true;
 }
 
 export function getStorageMode(): StorageMode {
@@ -262,12 +274,19 @@ export async function ensureWeekForDate(anyDateInWeek: string): Promise<{ week: 
 }
 
 export async function listWeeks(): Promise<WeekRecord[]> {
-  // Automatically create the current IST Sunday–Saturday week if the calendar rolled over
-  await ensureWeekForDate(getTodayIST());
+  // Only check auto-creating today's IST week once per day per warm server instance
+  const todayIST = getTodayIST();
+  if (global._lastEnsuredWeekDate !== todayIST) {
+    await ensureWeekForDate(todayIST);
+    global._lastEnsuredWeekDate = todayIST;
+  }
 
   if (isMongoConfigured()) {
     await ensureMongoSeeded();
-    const docs = await WeekModel.find().sort({ weekStartDate: -1 }).lean();
+    // Skip heavy undo/redo snapshot payloads for fast page transitions
+    const docs = await WeekModel.find({}, { undoStack: 0, redoStack: 0 })
+      .sort({ weekStartDate: -1 })
+      .lean();
     return docs.map((d) => toWeek(d as WeekDoc));
   }
   const store = await readLocalStore();

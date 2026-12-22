@@ -62,8 +62,12 @@ export function BalanceSheetClient({
 
   const activeIdx = weeks.findIndex((w) => w.id === activeId);
   const activeWeek = weeks[activeIdx] ?? weeks[0];
+  const prevWeek = activeIdx >= 0 ? weeks[activeIdx + 1] : undefined;
   const summary = activeWeek
     ? computeWeekSummary(activeWeek, initialSettings.variableCategories)
+    : null;
+  const prevSummary = prevWeek
+    ? computeWeekSummary(prevWeek, initialSettings.variableCategories)
     : null;
 
   const undoCount = activeWeek?.history?.undoCount ?? 0;
@@ -403,6 +407,120 @@ export function BalanceSheetClient({
       {/* Active Tab Content */}
       {tab === "overview" && (
         <div className="space-y-5">
+          {/* Previous Week & Daily Average Comparison Strip */}
+          {prevWeek && prevSummary ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                    Previous Week Average &amp; Comparison
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Comparing <strong>{activeWeek.label}</strong> against{" "}
+                    <strong>{prevWeek.label}</strong> ({prevSummary.daysWithRevenue}{" "}
+                    active {prevSummary.daysWithRevenue === 1 ? "day" : "days"})
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveId(prevWeek.id)}
+                  className="text-xs font-semibold text-sky-700 hover:underline"
+                >
+                  Open {prevWeek.label} →
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Prev Avg Revenue / Day
+                  </p>
+                  <p className="tabular-nums mt-1 text-base font-bold text-slate-900">
+                    {formatINR(prevSummary.avgDailyRevenue)}
+                  </p>
+                  <p className="tabular-nums text-[11px] text-slate-500">
+                    This wk: {formatINR(summary.avgDailyRevenue)}/day
+                  </p>
+                </div>
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Prev Weekly Revenue
+                  </p>
+                  <p className="tabular-nums mt-1 text-base font-bold text-slate-900">
+                    {formatINR(prevSummary.totalRevenue)}
+                  </p>
+                  <p
+                    className={cn(
+                      "tabular-nums text-[11px] font-semibold",
+                      summary.totalRevenue - prevSummary.totalRevenue >= 0
+                        ? "text-emerald-700"
+                        : "text-rose-600"
+                    )}
+                  >
+                    {formatINR(summary.totalRevenue - prevSummary.totalRevenue, {
+                      showSign: true,
+                    })}{" "}
+                    vs prev
+                  </p>
+                </div>
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Prev Variable / Day
+                  </p>
+                  <p className="tabular-nums mt-1 text-base font-bold text-slate-900">
+                    {formatINR(prevSummary.totalVariableCost / 7)}
+                  </p>
+                  <p className="tabular-nums text-[11px] text-slate-500">
+                    Week: {formatINR(prevSummary.totalVariableCost)}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Prev Profit / Loss
+                  </p>
+                  <p
+                    className={cn(
+                      "tabular-nums mt-1 text-base font-bold",
+                      prevSummary.profitLoss >= 0 ? "text-emerald-700" : "text-rose-600"
+                    )}
+                  >
+                    {formatINR(prevSummary.profitLoss, { accountingNegative: true })}
+                  </p>
+                  <p
+                    className={cn(
+                      "tabular-nums text-[11px] font-semibold",
+                      summary.profitLoss - prevSummary.profitLoss >= 0
+                        ? "text-emerald-700"
+                        : "text-rose-600"
+                    )}
+                  >
+                    {formatINR(summary.profitLoss - prevSummary.profitLoss, {
+                      showSign: true,
+                    })}{" "}
+                    vs prev
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600 shadow-xs">
+              <span>
+                <strong>Current daily average ({activeWeek.label}):</strong>{" "}
+                <strong className="tabular-nums text-slate-900">
+                  {formatINR(summary.avgDailyRevenue)}/day
+                </strong>{" "}
+                revenue across {summary.daysWithRevenue} active{" "}
+                {summary.daysWithRevenue === 1 ? "day" : "days"} · variable spend avg{" "}
+                <strong className="tabular-nums text-slate-900">
+                  {formatINR(summary.totalVariableCost / 7)}/day
+                </strong>
+                .
+              </span>
+              <span className="text-[11px] text-slate-400">
+                Previous-week comparison appears automatically once 2+ weeks exist
+              </span>
+            </div>
+          )}
+
           <DashboardCharts week={activeWeek} summary={summary} />
 
           {/* Clean Spreadsheet-Style Summary Grid */}

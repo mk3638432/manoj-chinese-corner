@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Grid3X3, Loader2, Minus, Plus, Smartphone } from "lucide-react";
 import type { ComputedWeekSummary, WeekRecord } from "@/lib/types";
-import { cn, formatINR, formatShortDate, formatTinyDate } from "@/lib/utils";
+import { cn, formatINR, formatShortDate, formatTinyDate, getTodayIST } from "@/lib/utils";
 
 interface ItemsSoldSectionProps {
   week: WeekRecord;
@@ -20,8 +20,14 @@ export function ItemsSoldSection({
   summary,
   onSaveItemSales,
 }: ItemsSoldSectionProps) {
+  const todayISO = getTodayIST();
+  const defaultDate =
+    week.dailyEntries.find((d) => d.date === todayISO)?.date ??
+    week.dailyEntries[0]?.date ??
+    "";
+
   const [view, setView] = useState<"counter" | "matrix">("counter");
-  const [activeDate, setActiveDate] = useState<string>(week.dailyEntries[0]?.date ?? "");
+  const [activeDate, setActiveDate] = useState<string>(defaultDate);
   const [saving, setSaving] = useState(false);
   const [savedFlag, setSavedFlag] = useState(false);
 
@@ -198,6 +204,7 @@ export function ItemsSoldSection({
                 Object.values(s.half).reduce((a, b) => a + (Number(b) || 0), 0);
               const active = day.date === selectedDay.date;
               const isDirty = Boolean(localSales[day.date]);
+              const isToday = day.date === todayISO;
               return (
                 <button
                   key={day.date}
@@ -212,6 +219,16 @@ export function ItemsSoldSection({
                 >
                   <div className="flex items-center gap-1.5 text-xs font-semibold">
                     {formatTinyDate(day.date)}
+                    {isToday && (
+                      <span
+                        className={cn(
+                          "rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase leading-none",
+                          active ? "bg-white/25 text-white" : "bg-sky-100 text-sky-700"
+                        )}
+                      >
+                        Today
+                      </span>
+                    )}
                     {isDirty && (
                       <span className={cn("h-1.5 w-1.5 rounded-full", active ? "bg-amber-300" : "bg-amber-500")} />
                     )}

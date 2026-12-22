@@ -83,6 +83,16 @@ export function ReportsClient({ settings, weeks }: ReportsClientProps) {
   const avgMargin = totals.revenue > 0 ? (totals.profit / totals.revenue) * 100 : 0;
   const foodCostPct = totals.revenue > 0 ? (totals.variable / totals.revenue) * 100 : 0;
   const onlineShare = totals.revenue > 0 ? (totals.online / totals.revenue) * 100 : 0;
+  const weeksCount = Math.max(1, weekRows.length);
+  const activeWeeksWithData = weekRows.filter((r) => r.summary.totalRevenue > 0 || r.summary.totalVariableCost > 0);
+  const avgDivisor = Math.max(1, activeWeeksWithData.length);
+  const avgFixedPerWeek = totals.fixed / weeksCount;
+  const avgVarPerWeek = activeWeeksWithData.reduce((s, r) => s + r.summary.totalVariableCost, 0) / avgDivisor;
+  const avgCostPerWeek = activeWeeksWithData.reduce((s, r) => s + r.summary.totalCost, 0) / avgDivisor;
+  const avgOnlinePerWeek = activeWeeksWithData.reduce((s, r) => s + r.summary.totalOnlineRevenue, 0) / avgDivisor;
+  const avgCashPerWeek = activeWeeksWithData.reduce((s, r) => s + r.summary.totalCashRevenue, 0) / avgDivisor;
+  const avgRevPerWeek = activeWeeksWithData.reduce((s, r) => s + r.summary.totalRevenue, 0) / avgDivisor;
+  const avgProfitPerWeek = activeWeeksWithData.reduce((s, r) => s + r.summary.profitLoss, 0) / avgDivisor;
 
   return (
     <div className="space-y-6">
@@ -298,6 +308,45 @@ export function ReportsClient({ settings, weeks }: ReportsClientProps) {
                 </tr>
               ))}
             </tbody>
+            <tfoot>
+              <tr className="border-t-2 border-slate-200 bg-sky-50/70 font-semibold text-slate-900">
+                <td className="px-4 py-3">
+                  <p className="text-xs font-bold uppercase tracking-wide text-sky-800">
+                    Average / Week
+                  </p>
+                  <p className="text-[10px] font-normal text-slate-500">
+                    Across {avgDivisor} active {avgDivisor === 1 ? "week" : "weeks"}
+                  </p>
+                </td>
+                <td className="tabular-nums px-4 py-3 text-right">
+                  {formatINR(avgFixedPerWeek)}
+                </td>
+                <td className="tabular-nums px-4 py-3 text-right">
+                  {formatINR(avgVarPerWeek)}
+                </td>
+                <td className="tabular-nums px-4 py-3 text-right">
+                  {formatINR(avgCostPerWeek)}
+                </td>
+                <td className="tabular-nums px-4 py-3 text-right text-sky-700">
+                  {formatINR(avgOnlinePerWeek)}
+                </td>
+                <td className="tabular-nums px-4 py-3 text-right text-emerald-700">
+                  {formatINR(avgCashPerWeek)}
+                </td>
+                <td className="tabular-nums px-4 py-3 text-right">
+                  {formatINR(avgRevPerWeek)}
+                </td>
+                <td
+                  className={cn(
+                    "tabular-nums px-4 py-3 text-right font-bold",
+                    avgProfitPerWeek >= 0 ? "text-emerald-700" : "text-rose-600"
+                  )}
+                >
+                  {formatINR(avgProfitPerWeek, { accountingNegative: true })}
+                </td>
+                <td />
+              </tr>
+            </tfoot>
           </table>
         </div>
       </div>

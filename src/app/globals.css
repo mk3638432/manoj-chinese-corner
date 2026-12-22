@@ -18,6 +18,21 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Ensure crisp pointer cursor across all clickable links, buttons, and selects (Tailwind v4 resets button cursor) */
+a[href],
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+select:not(:disabled),
+summary,
+label:has(input[type="checkbox"]:not(:disabled)) {
+  cursor: pointer;
+}
+
+button:disabled,
+select:disabled {
+  cursor: not-allowed;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
