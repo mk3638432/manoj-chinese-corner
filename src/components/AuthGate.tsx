@@ -113,7 +113,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           </p>
           <button
             type="button"
-            onClick={() => signIn("google", { callbackUrl: "/" })}
+            onClick={() => signIn("google", { callbackUrl: "/" }, { prompt: "select_account" })}
             className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:bg-slate-50"
           >
             <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
@@ -178,11 +178,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             </button>
             <button
               type="button"
-              onClick={() => signOut({ callbackUrl: "/" })}
+              onClick={async () => {
+                queryClient.clear();
+                await signOut({ callbackUrl: "/" });
+              }}
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               <LogOut className="h-3.5 w-3.5" />
-              Sign out
+              Sign out / Use different account
             </button>
           </div>
         </div>
@@ -204,14 +207,29 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
               permission to view this site. Contact the owner if this is a mistake.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => signOut({ callbackUrl: "/" })}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Sign out
-          </button>
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                queryClient.clear();
+                signIn("google", { callbackUrl: "/" }, { prompt: "select_account" });
+              }}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800"
+            >
+              Try a Different Google Account
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                queryClient.clear();
+                await signOut({ callbackUrl: "/" });
+              }}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign out
+            </button>
+          </div>
         </div>
       </BrandCard>
     );

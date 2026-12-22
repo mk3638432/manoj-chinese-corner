@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { signOut } from "next-auth/react";
 import {
   BarChart3,
@@ -37,6 +38,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pathname = usePathname();
+  const queryClient = useQueryClient();
 
   return (
     <div className="min-h-screen flex flex-col bg-[#f4f6f8]">
@@ -121,7 +123,10 @@ export function AppShell({
             {userEmail && (
               <button
                 type="button"
-                onClick={() => signOut({ callbackUrl: "/" })}
+                onClick={async () => {
+                  queryClient.clear();
+                  await signOut({ callbackUrl: "/" });
+                }}
                 className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                 title={`Signed in as ${userEmail} — Click to sign out`}
               >
