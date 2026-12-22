@@ -62,6 +62,18 @@ const WeeklyFixedCostSchema = new Schema(
   { _id: false }
 );
 
+const FixedCostPaymentSchema = new Schema(
+  {
+    id: { type: String, required: true },
+    date: { type: String, required: true },
+    fixedCostKey: { type: String, required: true },
+    fixedCostName: { type: String, required: true },
+    amount: { type: Number, required: true, min: 0 },
+    note: { type: String },
+  },
+  { _id: false }
+);
+
 const VariableExpenseSchema = new Schema(
   {
     id: { type: String, required: true },
@@ -106,6 +118,7 @@ const WeekSchema = new Schema(
     notes: { type: String, default: "" },
     menuSnapshot: { type: [MenuItemSchema], default: [] },
     fixedCosts: { type: [WeeklyFixedCostSchema], default: [] },
+    fixedCostPayments: { type: [FixedCostPaymentSchema], default: [] },
     variableExpenses: { type: [VariableExpenseSchema], default: [] },
     dailyEntries: { type: [DailyEntrySchema], default: [] },
     undoStack: { type: [HistoryEntrySchema], default: [] },
@@ -124,6 +137,7 @@ export interface WeekSnapshotState {
   notes: string;
   menuSnapshot: WeekRecord["menuSnapshot"];
   fixedCosts: WeekRecord["fixedCosts"];
+  fixedCostPayments?: WeekRecord["fixedCostPayments"];
   variableExpenses: WeekRecord["variableExpenses"];
   dailyEntries: WeekRecord["dailyEntries"];
 }
@@ -142,9 +156,13 @@ export type WeekDoc = Omit<WeekRecord, "id" | "history" | "createdAt" | "updated
   updatedAt?: Date;
 };
 
-// Ensure dev HMR refreshes the model if new schema paths (undoStack/redoStack) were added
+// Ensure dev HMR refreshes the model if new schema paths were added
 const existingWeekModel = mongoose.models.Week as Model<WeekDoc> | undefined;
-if (existingWeekModel && !existingWeekModel.schema.path("undoStack")) {
+if (
+  existingWeekModel &&
+  (!existingWeekModel.schema.path("undoStack") ||
+    !existingWeekModel.schema.path("fixedCostPayments"))
+) {
   delete mongoose.models.Week;
 }
 

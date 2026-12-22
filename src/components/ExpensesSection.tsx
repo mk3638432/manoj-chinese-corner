@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Loader2, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import type { ComputedWeekSummary, VariableCategory, WeekRecord } from "@/lib/types";
-import { cn, formatINR, formatTinyDate, getTodayIST } from "@/lib/utils";
+import { formatINR, formatTinyDate, getTodayIST } from "@/lib/utils";
 
 interface ExpensesSectionProps {
   week: WeekRecord;
@@ -27,6 +27,14 @@ interface ExpensesSectionProps {
     amount: number;
     note?: string;
   }) => Promise<void>;
+  onAddFixedPayment: (payload: {
+    date: string;
+    fixedCostKey: string;
+    fixedCostName: string;
+    amount: number;
+    note?: string;
+  }) => Promise<void>;
+  onDeleteFixedPayment: (paymentId: string) => Promise<void>;
 }
 
 function getDefaultDateInWeek(week: WeekRecord): string {
@@ -43,11 +51,13 @@ export function ExpensesSection({
   onDeleteExpense,
   onSetCategoryTotal,
   onUpdateFixedCost,
+  onAddFixedPayment,
+  onDeleteFixedPayment,
 }: ExpensesSectionProps) {
   const disabled = week.status === "closed";
   const defaultDate = getDefaultDateInWeek(week);
 
-  // Add Expense top form state
+  // Add Variable Expense top form state
   const [date, setDate] = useState(defaultDate);
   const [categoryKey, setCategoryKey] = useState(
     variableCategories[1]?.key ?? variableCategories[0]?.key ?? "chicken"
@@ -56,19 +66,25 @@ export function ExpensesSection({
   const [note, setNote] = useState("");
   const [adding, setAdding] = useState(false);
 
-  // Inline "+ Add" quick adder per category row (800 + 1200 -> 2000!)
+  // Inline "+ Add" quick adder per variable category row
   const [addingCatKey, setAddingCatKey] = useState<string | null>(null);
   const [quickAddAmount, setQuickAddAmount] = useState("");
   const [quickAdding, setQuickAdding] = useState(false);
 
-  // Inline "Edit total" override per category row
+  // Inline "Edit total" override per variable category row
   const [editingCatKey, setEditingCatKey] = useState<string | null>(null);
   const [editCatValue, setEditCatValue] = useState("");
   const [savingCat, setSavingCat] = useState<string | null>(null);
 
-  // Fixed cost drafts
+  // Fixed cost drafts & payment recording
   const [fixedDrafts, setFixedDrafts] = useState<Record<string, string>>({});
   const [savingFixed, setSavingFixed] = useState<string | null>(null);
+
+  const [payingFixedKey, setPayingFixedKey] = useState<string | null>(null);
+  const [payDate, setPayDate] = useState(defaultDate);
+  const [payAmount, setPayAmount] = useState("");
+  const [payNote, setPayNote] = useState("");
+  const [savingPay, setSavingPay] = useState(false);
 
   const selectedCatSummary = summary.variableByCategory.find(
     (c) => c.key === categoryKey
@@ -140,6 +156,29 @@ export function ExpensesSection({
       setSavingFixed(null);
     }
   }
+
+  async function handleAddFixedPay(fixedCostKey: string, fixedCostName: string) {
+    const val = Math.max(0, Math.round(Number(payAmount) || 0));
+    if (val <= 0) return;
+    setSavingPay(true);
+    try {
+      await onAddFixedPayment({
+        date: payDate,
+        fixedCostKey,
+        fixedCostName,
+        amount: val,
+        note: payNote.trim() || undefined,
+      });
+      setPayingFixedKey(null);
+      setPayAmount("");
+      setPayNote("");
+      setPayDate(defaultDate);
+    } finally {
+      setSavingPay(false);
+    }
+  }
+
+  const fixedPayments = week.fixedCostPayments ?? [];
 
   return (
     <div className="space-y-6">
@@ -236,7 +275,6 @@ export function ExpensesSection({
           </div>
         </div>
 
-        {/* Live math preview */}
         {typedAmount > 0 && selectedCatSummary && (
           <div className="mt-3 inline-flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800">
             <span>{selectedCatSummary.name}:</span>
@@ -423,7 +461,7 @@ export function ExpensesSection({
           </table>
         </div>
 
-        {/* Fixed Cost Per Week */}
+        {/* Fixed Cost Per Week + Payment / Advance Notes */}
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
           <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
             <div>
@@ -431,21 +469,32 @@ export function ExpensesSection({
                 Fixed Cost (Per Week)
               </h4>
               <p className="text-[11px] text-slate-500">
-                Auto-loaded from templates; override per week if needed
+                Click <strong>+ Pay</strong> to record advances/notes (e.g. ₹2,000 given to Master today)
               </p>
             </div>
-            <span className="tabular-nums text-sm font-bold text-slate-900">
-              {formatINR(summary.totalFixedCost)}
-            </span>
+            <div className="text-right">
+              <span className="tabular-nums block text-sm font-bold text-slate-900">
+                {formatINR(summary.totalFixedCost)}
+              </span>
+              {summary.totalFixedPaid > 0 && (
+                <span className="tabular-nums block text-[10px] font-semibold text-emerald-700">
+                  Paid {formatINR(summary.totalFixedPaid)}
+                </span>
+              )}
+            </div>
           </div>
-          <table className="w-full border-collapse text-sm">
-            <tbody className="divide-y divide-slate-100">
-              {week.fixedCosts.map((item) => {
-                const draftVal = fixedDrafts[item.key];
-                const isDirty = draftVal !== undefined && Number(draftVal) !== item.amount;
-                return (
-                  <tr key={item.key} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-2.5">
+          <div className="divide-y divide-slate-100">
+            {week.fixedCosts.map((item) => {
+              const draftVal = fixedDrafts[item.key];
+              const isDirty = draftVal !== undefined && Number(draftVal) !== item.amount;
+              const paid = summary.fixedPaidByKey[item.key] ?? 0;
+              const balance = item.amount - paid;
+              const isPaying = payingFixedKey === item.key;
+
+              return (
+                <div key={item.key} className="px-4 py-2.5 hover:bg-slate-50/70">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-medium text-slate-800">{item.name}</span>
                         {item.isOverride && (
@@ -458,124 +507,297 @@ export function ExpensesSection({
                         {item.basis.toUpperCase()} · default {formatINR(item.defaultAmount)}
                         {item.note ? ` · ${item.note}` : ""}
                       </p>
-                    </td>
-                    <td className="px-4 py-2 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <span className="text-xs text-slate-400">₹</span>
+                      {paid > 0 && (
+                        <p className="tabular-nums mt-0.5 text-[11px] font-medium text-emerald-700">
+                          Paid {formatINR(paid)} ·{" "}
+                          {balance > 0 ? (
+                            <span className="text-slate-600">
+                              Remaining {formatINR(balance)}
+                            </span>
+                          ) : balance === 0 ? (
+                            <span className="text-emerald-700">Settled ✓</span>
+                          ) : (
+                            <span className="text-amber-700">
+                              +{formatINR(Math.abs(balance))} above budget
+                            </span>
+                          )}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span className="text-xs text-slate-400">₹</span>
+                      <input
+                        type="number"
+                        min={0}
+                        disabled={disabled}
+                        value={draftVal ?? String(item.amount)}
+                        onChange={(e) =>
+                          setFixedDrafts((prev) => ({
+                            ...prev,
+                            [item.key]: e.target.value,
+                          }))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && isDirty)
+                            saveFixed(item.key, Number(draftVal));
+                        }}
+                        className="tabular-nums w-20 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-right text-sm font-medium text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none disabled:opacity-60"
+                      />
+                      {isDirty ? (
+                        <button
+                          type="button"
+                          onClick={() => saveFixed(item.key, Number(draftVal))}
+                          disabled={savingFixed === item.key}
+                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
+                          title="Save weekly fixed cost"
+                        >
+                          {savingFixed === item.key ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Check className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      ) : !disabled ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPayingFixedKey(isPaying ? null : item.key);
+                              setPayDate(defaultDate);
+                              setPayAmount("");
+                              setPayNote("");
+                            }}
+                            className="inline-flex items-center gap-0.5 rounded-lg bg-sky-50 px-2 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-100"
+                            title={`Record payment/advance note for ${item.name}`}
+                          >
+                            <Plus className="h-3 w-3" /> Pay
+                          </button>
+                          {item.isOverride && (
+                            <button
+                              type="button"
+                              onClick={() => saveFixed(item.key, item.defaultAmount)}
+                              className="flex h-6 w-6 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                              title={`Reset to template default (${formatINR(item.defaultAmount)})`}
+                            >
+                              <RotateCcw className="h-3 w-3" />
+                            </button>
+                          )}
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {/* Inline record payment form (tracks paid + note without double-counting weekly fixed budget) */}
+                  {isPaying && (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-xl border border-sky-200 bg-sky-50/70 p-2.5">
+                      <input
+                        type="date"
+                        min={week.weekStartDate}
+                        max={week.weekEndDate}
+                        value={payDate}
+                        onChange={(e) => setPayDate(e.target.value)}
+                        className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 focus:border-sky-500 focus:outline-none"
+                      />
+                      <div className="flex items-center gap-1">
+                        <span className="text-xs font-semibold text-sky-700">₹</span>
                         <input
                           type="number"
-                          min={0}
-                          disabled={disabled}
-                          value={draftVal ?? String(item.amount)}
-                          onChange={(e) =>
-                            setFixedDrafts((prev) => ({
-                              ...prev,
-                              [item.key]: e.target.value,
-                            }))
-                          }
+                          min={1}
+                          autoFocus
+                          placeholder="2000"
+                          value={payAmount}
+                          onChange={(e) => setPayAmount(e.target.value)}
                           onKeyDown={(e) => {
-                            if (e.key === "Enter" && isDirty)
-                              saveFixed(item.key, Number(draftVal));
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAddFixedPay(item.key, item.name);
+                            } else if (e.key === "Escape") {
+                              setPayingFixedKey(null);
+                            }
                           }}
-                          className="tabular-nums w-24 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-right text-sm font-medium text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none disabled:opacity-60"
+                          className="tabular-nums w-24 rounded-lg border border-sky-300 bg-white px-2 py-1 text-right text-xs font-semibold text-slate-900 focus:outline-none"
                         />
-                        {isDirty ? (
-                          <button
-                            type="button"
-                            onClick={() => saveFixed(item.key, Number(draftVal))}
-                            disabled={savingFixed === item.key}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
-                            title="Save fixed cost"
-                          >
-                            {savingFixed === item.key ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Check className="h-3.5 w-3.5" />
-                            )}
-                          </button>
-                        ) : item.isOverride && !disabled ? (
-                          <button
-                            type="button"
-                            onClick={() => saveFixed(item.key, item.defaultAmount)}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                            title={`Reset to template default (${formatINR(item.defaultAmount)})`}
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                          </button>
-                        ) : null}
                       </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot>
-              <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold text-slate-900">
-                <td className="px-4 py-3">TOTAL</td>
-                <td className="tabular-nums px-4 py-3 text-right">
-                  {formatINR(summary.totalFixedCost)}
-                </td>
-              </tr>
-            </tfoot>
-          </table>
+                      <input
+                        type="text"
+                        placeholder="Note (e.g. Advance given to Master)"
+                        value={payNote}
+                        onChange={(e) => setPayNote(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddFixedPay(item.key, item.name);
+                          }
+                        }}
+                        className="min-w-[160px] flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-900 focus:border-sky-500 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={savingPay || (Number(payAmount) || 0) <= 0}
+                        onClick={() => handleAddFixedPay(item.key, item.name)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
+                      >
+                        {savingPay ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          "Save"
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPayingFixedKey(null)}
+                        className="flex h-6 w-6 items-center justify-center rounded-lg text-slate-500 hover:bg-white"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex items-center justify-between border-t-2 border-slate-200 bg-slate-50 px-4 py-3 font-bold text-slate-900">
+            <span className="text-sm">TOTAL</span>
+            <span className="tabular-nums text-sm">
+              {formatINR(summary.totalFixedCost)}
+            </span>
+          </div>
         </div>
       </div>
 
-      {/* Detailed Variable Expense Log */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-            Variable Expense Log ({week.variableExpenses.length})
-          </h4>
-        </div>
-        {week.variableExpenses.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-slate-400">
-            No variable expenses logged this week yet.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[540px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-slate-100 text-left text-xs font-semibold text-slate-500">
-                  <th className="px-4 py-2.5">Date</th>
-                  <th className="px-4 py-2.5">Category</th>
-                  <th className="px-4 py-2.5">Note</th>
-                  <th className="px-4 py-2.5 text-right">Amount</th>
-                  <th className="px-4 py-2.5 text-right">Remove</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {[...week.variableExpenses]
-                  .sort((a, b) => b.date.localeCompare(a.date))
-                  .map((exp) => (
-                    <tr key={exp.id} className="hover:bg-slate-50/70">
-                      <td className="whitespace-nowrap px-4 py-2.5 text-slate-600">
-                        {formatTinyDate(exp.date)}
-                      </td>
-                      <td className="px-4 py-2.5 font-medium text-slate-900">
-                        {exp.categoryName}
-                      </td>
-                      <td className="px-4 py-2.5 text-slate-500">{exp.note || "—"}</td>
-                      <td className="tabular-nums px-4 py-2.5 text-right font-semibold text-slate-900">
-                        {formatINR(exp.amount)}
-                      </td>
-                      <td className="px-4 py-2.5 text-right">
-                        <button
-                          type="button"
-                          disabled={disabled}
-                          onClick={() => onDeleteExpense(exp.id)}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
-                          title="Delete entry"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
+      {/* Logs: Fixed Cost Payments & Notes + Variable Expense Log */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {/* Fixed Cost Payments & Notes Log */}
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                Fixed Cost Payments &amp; Notes ({fixedPayments.length})
+              </h4>
+              <p className="text-[11px] text-slate-500">
+                Tracks cash/advances paid against weekly fixed costs (no double-count)
+              </p>
+            </div>
+            <span className="tabular-nums text-xs font-bold text-sky-700">
+              {formatINR(summary.totalFixedPaid)}
+            </span>
           </div>
-        )}
+          {fixedPayments.length === 0 ? (
+            <p className="px-4 py-8 text-center text-sm text-slate-400">
+              No fixed cost payments or notes logged yet. Click <strong>+ Pay</strong> on
+              any fixed cost row above (e.g., MASTER SALARY → ₹2,000).
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[460px] border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-slate-100 text-left text-xs font-semibold text-slate-500">
+                    <th className="px-4 py-2.5">Date</th>
+                    <th className="px-4 py-2.5">Item</th>
+                    <th className="px-4 py-2.5">Note</th>
+                    <th className="px-4 py-2.5 text-right">Paid</th>
+                    <th className="px-4 py-2.5 text-right">Remove</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {[...fixedPayments]
+                    .sort((a, b) => b.date.localeCompare(a.date))
+                    .map((p) => (
+                      <tr key={p.id} className="hover:bg-slate-50/70">
+                        <td className="whitespace-nowrap px-4 py-2.5 text-slate-600">
+                          {formatTinyDate(p.date)}
+                        </td>
+                        <td className="px-4 py-2.5 font-medium text-slate-900">
+                          {p.fixedCostName}
+                        </td>
+                        <td className="px-4 py-2.5 text-slate-500">{p.note || "—"}</td>
+                        <td className="tabular-nums px-4 py-2.5 text-right font-semibold text-sky-700">
+                          {formatINR(p.amount)}
+                        </td>
+                        <td className="px-4 py-2.5 text-right">
+                          <button
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => onDeleteFixedPayment(p.id)}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
+                            title="Delete payment entry"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* Variable Expense Log */}
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                Variable Expense Log ({week.variableExpenses.length})
+              </h4>
+              <p className="text-[11px] text-slate-500">
+                All daily purchases summed into variable categories
+              </p>
+            </div>
+            <span className="tabular-nums text-xs font-bold text-amber-700">
+              {formatINR(summary.totalVariableCost)}
+            </span>
+          </div>
+          {week.variableExpenses.length === 0 ? (
+            <p className="px-4 py-8 text-center text-sm text-slate-400">
+              No variable expenses logged this week yet.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[460px] border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-slate-100 text-left text-xs font-semibold text-slate-500">
+                    <th className="px-4 py-2.5">Date</th>
+                    <th className="px-4 py-2.5">Category</th>
+                    <th className="px-4 py-2.5">Note</th>
+                    <th className="px-4 py-2.5 text-right">Amount</th>
+                    <th className="px-4 py-2.5 text-right">Remove</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {[...week.variableExpenses]
+                    .sort((a, b) => b.date.localeCompare(a.date))
+                    .map((exp) => (
+                      <tr key={exp.id} className="hover:bg-slate-50/70">
+                        <td className="whitespace-nowrap px-4 py-2.5 text-slate-600">
+                          {formatTinyDate(exp.date)}
+                        </td>
+                        <td className="px-4 py-2.5 font-medium text-slate-900">
+                          {exp.categoryName}
+                        </td>
+                        <td className="px-4 py-2.5 text-slate-500">{exp.note || "—"}</td>
+                        <td className="tabular-nums px-4 py-2.5 text-right font-semibold text-slate-900">
+                          {formatINR(exp.amount)}
+                        </td>
+                        <td className="px-4 py-2.5 text-right">
+                          <button
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => onDeleteExpense(exp.id)}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
+                            title="Delete entry"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

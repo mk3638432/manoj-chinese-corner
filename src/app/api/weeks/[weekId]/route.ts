@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { computeWeekSummary } from "@/lib/calculations";
 import {
+  addFixedCostPayment,
   addVariableExpense,
+  deleteFixedCostPayment,
   deleteVariableExpense,
   deleteWeek,
   getSettings,
@@ -16,6 +18,7 @@ import {
   updateFixedCostItem,
 } from "@/lib/repository";
 import {
+  addFixedCostPaymentSchema,
   addVariableExpenseSchema,
   dailyRevenueSchema,
   itemSalesUpdateSchema,
@@ -105,6 +108,22 @@ export async function PATCH(
           return NextResponse.json({ error: "Invalid fixed cost input.", details: parsed.error.flatten() }, { status: 400 });
         }
         result = await updateFixedCostItem(weekId, parsed.data);
+        break;
+      }
+      case "addFixedPayment": {
+        const parsed = addFixedCostPaymentSchema.safeParse(body.payload);
+        if (!parsed.success) {
+          return NextResponse.json({ error: "Invalid payment input.", details: parsed.error.flatten() }, { status: 400 });
+        }
+        result = await addFixedCostPayment(weekId, parsed.data);
+        break;
+      }
+      case "deleteFixedPayment": {
+        const paymentId = String(body.payload?.paymentId ?? "");
+        if (!paymentId) {
+          return NextResponse.json({ error: "paymentId is required." }, { status: 400 });
+        }
+        result = await deleteFixedCostPayment(weekId, paymentId);
         break;
       }
       case "toggleStatus": {

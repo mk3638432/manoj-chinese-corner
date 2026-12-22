@@ -12,6 +12,7 @@ import {
 import { buildBlankWeekFromSettings, createInitialSeedWeek, createInitialSettings } from "./seed";
 import type {
   AppSettings,
+  FixedCostPaymentEntry,
   StorageMode,
   VariableExpenseEntry,
   WeekHistoryMeta,
@@ -39,6 +40,7 @@ function captureSnapshot(week: WeekRecord): WeekSnapshotState {
     notes: week.notes ?? "",
     menuSnapshot: structuredClone(week.menuSnapshot),
     fixedCosts: structuredClone(week.fixedCosts),
+    fixedCostPayments: structuredClone(week.fixedCostPayments ?? []),
     variableExpenses: structuredClone(week.variableExpenses),
     dailyEntries: structuredClone(week.dailyEntries),
   };
@@ -81,6 +83,7 @@ function toWeek(doc: WeekDoc): WeekRecord {
     notes: doc.notes ?? "",
     menuSnapshot: doc.menuSnapshot,
     fixedCosts: doc.fixedCosts,
+    fixedCostPayments: doc.fixedCostPayments ?? [],
     variableExpenses: doc.variableExpenses,
     dailyEntries: doc.dailyEntries.map((d) => ({
       date: d.date,
@@ -226,6 +229,7 @@ export async function ensureWeekForDate(anyDateInWeek: string): Promise<{ week: 
         notes: fresh.notes,
         menuSnapshot: fresh.menuSnapshot,
         fixedCosts: fresh.fixedCosts,
+        fixedCostPayments: [],
         variableExpenses: fresh.variableExpenses,
         dailyEntries: fresh.dailyEntries,
         undoStack: [],
@@ -325,6 +329,7 @@ async function mutateWeek(
           status: updated.status,
           notes: updated.notes,
           fixedCosts: updated.fixedCosts,
+          fixedCostPayments: updated.fixedCostPayments ?? [],
           variableExpenses: updated.variableExpenses,
           dailyEntries: updated.dailyEntries,
           menuSnapshot: updated.menuSnapshot,
@@ -387,6 +392,7 @@ export async function undoWeekChange(
           notes: prev.state.notes,
           menuSnapshot: prev.state.menuSnapshot,
           fixedCosts: prev.state.fixedCosts,
+          fixedCostPayments: prev.state.fixedCostPayments ?? [],
           variableExpenses: prev.state.variableExpenses,
           dailyEntries: prev.state.dailyEntries,
           undoStack,
@@ -453,6 +459,7 @@ export async function redoWeekChange(
           notes: next.state.notes,
           menuSnapshot: next.state.menuSnapshot,
           fixedCosts: next.state.fixedCosts,
+          fixedCostPayments: next.state.fixedCostPayments ?? [],
           variableExpenses: next.state.variableExpenses,
           dailyEntries: next.state.dailyEntries,
           undoStack: undoStack.slice(-MAX_HISTORY),
@@ -618,6 +625,33 @@ export async function updateFixedCostItem(
       ),
     })
   );
+}
+
+export async function addFixedCostPayment(
+  weekId: string,
+  input: Omit<FixedCostPaymentEntry, "id">
+) {
+  const entry: FixedCostPaymentEntry = { ...input, id: makeId("fpay") };
+  return mutateWeek(
+    weekId,
+    `Paid ${formatINR(input.amount)} for ${input.fixedCostName}`,
+    (week) => ({
+      ...week,
+      fixedCostPayments: [...(week.fixedCostPayments ?? []), entry],
+    })
+  );
+}
+
+export async function deleteFixedCostPayment(weekId: string, paymentId: string) {
+  const existingWeek = await getWeekById(weekId);
+  const removed = (existingWeek?.fixedCostPayments ?? []).find((p) => p.id === paymentId);
+  const label = removed
+    ? `Removed ${formatINR(removed.amount)} payment for ${removed.fixedCostName}`
+    : "Removed fixed cost payment";
+  return mutateWeek(weekId, label, (week) => ({
+    ...week,
+    fixedCostPayments: (week.fixedCostPayments ?? []).filter((p) => p.id !== paymentId),
+  }));
 }
 
 export async function toggleWeekStatus(weekId: string): Promise<{

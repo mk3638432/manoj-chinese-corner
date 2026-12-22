@@ -36,6 +36,14 @@ export const updateFixedCostSchema = z.object({
   note: z.string().max(200).optional(),
 });
 
+export const addFixedCostPaymentSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  fixedCostKey: z.string().min(1).max(60),
+  fixedCostName: z.string().min(1).max(80),
+  amount: nonNegativeInt.refine((v) => v > 0, "Amount must be greater than 0"),
+  note: z.string().max(200).optional(),
+});
+
 export const createWeekSchema = z.object({
   weekStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });

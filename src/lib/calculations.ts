@@ -5,6 +5,13 @@ export function computeWeekSummary(
   variableCategories: VariableCategory[]
 ): ComputedWeekSummary {
   const totalFixedCost = week.fixedCosts.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  const fixedPaidByKey: Record<string, number> = {};
+  let totalFixedPaid = 0;
+  for (const p of week.fixedCostPayments ?? []) {
+    const amt = Number(p.amount) || 0;
+    fixedPaidByKey[p.fixedCostKey] = (fixedPaidByKey[p.fixedCostKey] ?? 0) + amt;
+    totalFixedPaid += amt;
+  }
   const totalVariableCost = week.variableExpenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
   const totalCost = totalFixedCost + totalVariableCost;
 
@@ -87,6 +94,8 @@ export function computeWeekSummary(
 
   return {
     totalFixedCost,
+    totalFixedPaid,
+    fixedPaidByKey,
     totalVariableCost,
     totalCost,
     totalRevenue,

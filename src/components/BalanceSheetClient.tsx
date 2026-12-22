@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AlertTriangle,
   CalendarPlus,
   ChevronLeft,
   ChevronRight,
@@ -10,7 +9,6 @@ import {
   Lock,
   LockOpen,
   ReceiptIndianRupee,
-  Redo2,
   TrendingDown,
   TrendingUp,
   Undo2,
@@ -20,7 +18,7 @@ import {
 } from "lucide-react";
 import { computeWeekSummary } from "@/lib/calculations";
 import type { AppSettings, WeekRecord } from "@/lib/types";
-import { cn, formatINR, formatShortDate, getTodayIST } from "@/lib/utils";
+import { cn, formatINR, formatShortDate, getSundayOfWeek, getTodayIST } from "@/lib/utils";
 import { DashboardCharts } from "./DashboardCharts";
 import { ExpensesSection } from "./ExpensesSection";
 import { ItemsSoldSection } from "./ItemsSoldSection";
@@ -39,9 +37,15 @@ export function BalanceSheetClient({
   initialWeeks,
   initialWeekId,
 }: BalanceSheetClientProps) {
+  const currentWeekStart = getSundayOfWeek(getTodayIST());
+  const defaultWeek =
+    initialWeeks.find((w) => w.weekStartDate === currentWeekStart) ??
+    initialWeeks.find((w) => w.weekStartDate <= currentWeekStart) ??
+    initialWeeks[0];
+
   const [weeks, setWeeks] = useState<WeekRecord[]>(initialWeeks);
   const [activeId, setActiveId] = useState<string>(
-    initialWeekId ?? initialWeeks[0]?.id ?? ""
+    initialWeekId ?? defaultWeek?.id ?? ""
   );
   const [tab, setTab] = useState<TabKey>("overview");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -63,8 +67,6 @@ export function BalanceSheetClient({
 
   const undoCount = activeWeek?.history?.undoCount ?? 0;
   const redoCount = activeWeek?.history?.redoCount ?? 0;
-  const lastUndoLabel = activeWeek?.history?.lastUndoLabel;
-  const lastRedoLabel = activeWeek?.history?.lastRedoLabel;
 
   function showToast(message: string, canUndo: boolean) {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -214,6 +216,7 @@ export function BalanceSheetClient({
               {weeks.map((w) => (
                 <option key={w.id} value={w.id}>
                   {w.label}
+                  {w.weekStartDate === currentWeekStart ? " · Current" : ""}
                 </option>
               ))}
             </select>
@@ -261,38 +264,6 @@ export function BalanceSheetClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Undo / Redo controls (MongoDB-persisted) */}
-          <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5">
-            <button
-              type="button"
-              disabled={undoCount === 0 || historyBusy}
-              onClick={() => patchWeek("undo")}
-              title={
-                undoCount > 0
-                  ? `Undo: ${lastUndoLabel ?? "Last change"} (Ctrl/⌘+Z)`
-                  : "Nothing to undo"
-              }
-              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-white hover:text-slate-900 disabled:opacity-35"
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Undo</span>
-            </button>
-            <button
-              type="button"
-              disabled={redoCount === 0 || historyBusy}
-              onClick={() => patchWeek("redo")}
-              title={
-                redoCount > 0
-                  ? `Redo: ${lastRedoLabel ?? "Undone change"} (Ctrl/⌘+Shift+Z)`
-                  : "Nothing to redo"
-              }
-              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-white hover:text-slate-900 disabled:opacity-35"
-            >
-              <Redo2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Redo</span>
-            </button>
-          </div>
-
           <button
             type="button"
             onClick={() => setTab("revenue")}
@@ -402,35 +373,6 @@ export function BalanceSheetClient({
         </div>
       </div>
 
-      {/* Smart Reconciliation Alert */}
-      {summary.totalRevenue > 0 && summary.reconciliationGap !== 0 && (
-        <div className="flex flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-            <p>
-              <strong>Reconciliation check:</strong> Entered revenue is{" "}
-              <strong className="tabular-nums">{formatINR(summary.totalRevenue)}</strong>,
-              while itemized sales logged total{" "}
-              <strong className="tabular-nums">
-                {formatINR(summary.totalItemizedRevenue)}
-              </strong>{" "}
-              (gap:{" "}
-              <strong className="tabular-nums">
-                {formatINR(Math.abs(summary.reconciliationGap))}
-              </strong>
-              ). This is normal if you haven&apos;t entered every item count yet.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setTab("items")}
-            className="shrink-0 rounded-lg bg-amber-600/15 px-3 py-1.5 font-semibold text-amber-900 hover:bg-amber-600/25"
-          >
-            Log Items →
-          </button>
-        </div>
-      )}
-
       {/* Section Tabs */}
       <div className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs">
         {(
@@ -516,21 +458,37 @@ export function BalanceSheetClient({
               </div>
               <table className="w-full text-sm">
                 <tbody className="divide-y divide-slate-100">
-                  {activeWeek.fixedCosts.map((f) => (
-                    <tr key={f.key}>
-                      <td className="px-4 py-2 text-slate-700">
-                        {f.name}
-                        {f.isOverride && (
-                          <span className="ml-1.5 rounded bg-amber-100 px-1 py-0.5 text-[10px] font-semibold text-amber-800">
-                            override
-                          </span>
-                        )}
-                      </td>
-                      <td className="tabular-nums px-4 py-2 text-right font-medium text-slate-900">
-                        {formatINR(f.amount)}
-                      </td>
-                    </tr>
-                  ))}
+                  {activeWeek.fixedCosts.map((f) => {
+                    const paid = summary.fixedPaidByKey[f.key] ?? 0;
+                    const balance = f.amount - paid;
+                    return (
+                      <tr key={f.key}>
+                        <td className="px-4 py-2 text-slate-700">
+                          <div>
+                            {f.name}
+                            {f.isOverride && (
+                              <span className="ml-1.5 rounded bg-amber-100 px-1 py-0.5 text-[10px] font-semibold text-amber-800">
+                                override
+                              </span>
+                            )}
+                          </div>
+                          {paid > 0 && (
+                            <p className="tabular-nums text-[11px] text-emerald-700">
+                              Paid {formatINR(paid)}
+                              {balance > 0
+                                ? ` · Left ${formatINR(balance)}`
+                                : balance === 0
+                                  ? " · Settled"
+                                  : ` · +${formatINR(Math.abs(balance))} extra`}
+                            </p>
+                          )}
+                        </td>
+                        <td className="tabular-nums px-4 py-2 text-right font-medium text-slate-900">
+                          {formatINR(f.amount)}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
                 <tfoot>
                   <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold text-slate-900">
@@ -667,6 +625,8 @@ export function BalanceSheetClient({
           onDeleteExpense={(expenseId) => patchWeek("deleteExpense", { expenseId })}
           onSetCategoryTotal={(payload) => patchWeek("setCategoryTotal", payload)}
           onUpdateFixedCost={(payload) => patchWeek("updateFixedCost", payload)}
+          onAddFixedPayment={(payload) => patchWeek("addFixedPayment", payload)}
+          onDeleteFixedPayment={(paymentId) => patchWeek("deleteFixedPayment", { paymentId })}
         />
       )}
 

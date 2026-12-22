@@ -47,6 +47,15 @@ export interface WeeklyFixedCostItem {
   note?: string;
 }
 
+export interface FixedCostPaymentEntry {
+  id: string;
+  date: string;
+  fixedCostKey: string;
+  fixedCostName: string;
+  amount: number;
+  note?: string;
+}
+
 export interface VariableExpenseEntry {
   id: string;
   date: string;
@@ -82,6 +91,7 @@ export interface WeekRecord {
   notes?: string;
   menuSnapshot: MenuItem[];
   fixedCosts: WeeklyFixedCostItem[];
+  fixedCostPayments?: FixedCostPaymentEntry[];
   variableExpenses: VariableExpenseEntry[];
   dailyEntries: DailyEntry[];
   history?: WeekHistoryMeta;
@@ -91,6 +101,8 @@ export interface WeekRecord {
 
 export interface ComputedWeekSummary {
   totalFixedCost: number;
+  totalFixedPaid: number;
+  fixedPaidByKey: Record<string, number>;
   totalVariableCost: number;
   totalCost: number;
   totalRevenue: number;
