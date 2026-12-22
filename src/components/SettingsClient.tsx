@@ -12,6 +12,7 @@ import {
   Save,
   Trash2,
 } from "lucide-react";
+import { useLedgerCacheUpdater } from "@/lib/queries";
 import type {
   AppSettings,
   FixedCostTemplate,
@@ -27,6 +28,7 @@ interface SettingsClientProps {
 }
 
 export function SettingsClient({ mode, initialSettings }: SettingsClientProps) {
+  const cache = useLedgerCacheUpdater();
   const [menuItems, setMenuItems] = useState<MenuItem[]>(
     [...initialSettings.menuItems].sort((a, b) => a.sortOrder - b.sortOrder)
   );
@@ -61,6 +63,9 @@ export function SettingsClient({ mode, initialSettings }: SettingsClientProps) {
       if (!res.ok) {
         setError(data.error ?? "Failed to save settings.");
         return;
+      }
+      if (data.settings) {
+        cache.updateSettings(data.settings);
       }
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);

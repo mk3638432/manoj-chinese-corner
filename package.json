@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.9",
     "clsx": "^2.1.1",
     "lucide-react": "^0.475.0",
     "mongoose": "^8.10.0",

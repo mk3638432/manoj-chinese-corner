@@ -5,6 +5,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  LabelList,
   Legend,
   ResponsiveContainer,
   Tooltip,
@@ -19,8 +20,59 @@ interface DashboardChartsProps {
   summary: ComputedWeekSummary;
 }
 
+interface DailyChartDatum {
+  day: string;
+  Online: number;
+  Cash: number;
+  Total: number;
+}
+
+function RevenueTooltip({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: Array<{ payload: DailyChartDatum }>;
+  label?: string;
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  const row = payload[0].payload;
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs shadow-lg">
+      <p className="mb-1.5 font-semibold text-slate-900">{label}</p>
+      <div className="space-y-1">
+        <div className="flex items-center justify-between gap-5">
+          <span className="flex items-center gap-1.5 text-slate-600">
+            <span className="h-2 w-2 rounded-full bg-sky-600" />
+            Online
+          </span>
+          <span className="tabular-nums font-medium text-slate-800">
+            {formatINR(row.Online)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-5">
+          <span className="flex items-center gap-1.5 text-slate-600">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            Cash
+          </span>
+          <span className="tabular-nums font-medium text-slate-800">
+            {formatINR(row.Cash)}
+          </span>
+        </div>
+        <div className="mt-1.5 flex items-center justify-between gap-5 border-t border-slate-200 pt-1.5">
+          <span className="font-bold text-slate-900">Day Total</span>
+          <span className="tabular-nums font-bold text-slate-900">
+            {formatINR(row.Total)}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function DashboardCharts({ week, summary }: DashboardChartsProps) {
-  const dailyData = week.dailyEntries.map((d) => {
+  const dailyData: DailyChartDatum[] = week.dailyEntries.map((d) => {
     const [y, m, day] = d.date.split("-").map(Number);
     const dt = new Date(Date.UTC(y, m - 1, day));
     const label = dt.toLocaleDateString("en-US", {
@@ -56,7 +108,9 @@ export function DashboardCharts({ week, summary }: DashboardChartsProps) {
             <h3 className="text-sm font-semibold text-slate-900">
               Daily Revenue Breakdown
             </h3>
-            <p className="text-xs text-slate-500">Online vs Cash (Sun – Sat)</p>
+            <p className="text-xs text-slate-500">
+              Online + Cash with daily total (Sun – Sat)
+            </p>
           </div>
           <span className="tabular-nums rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700">
             {formatINR(summary.totalRevenue)}
@@ -64,7 +118,7 @@ export function DashboardCharts({ week, summary }: DashboardChartsProps) {
         </div>
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={dailyData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+            <BarChart data={dailyData} margin={{ top: 22, right: 8, left: -12, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
               <XAxis
                 dataKey="day"
@@ -78,18 +132,19 @@ export function DashboardCharts({ week, summary }: DashboardChartsProps) {
                 tickLine={false}
                 tickFormatter={(v) => (v >= 1000 ? `₹${v / 1000}k` : `₹${v}`)}
               />
-              <Tooltip
-                formatter={(value: number) => formatINR(value)}
-                contentStyle={{
-                  borderRadius: 12,
-                  borderColor: "#e2e8f0",
-                  boxShadow: "0 10px 25px -5px rgba(15,23,42,0.08)",
-                  fontSize: 12,
-                }}
-              />
+              <Tooltip content={<RevenueTooltip />} cursor={{ fill: "#f1f5f9" }} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               <Bar dataKey="Online" stackId="a" fill="#0284c7" radius={[0, 0, 4, 4]} />
-              <Bar dataKey="Cash" stackId="a" fill="#10b981" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="Cash" stackId="a" fill="#10b981" radius={[6, 6, 0, 0]}>
+                <LabelList
+                  dataKey="Total"
+                  position="top"
+                  formatter={(v: number) =>
+                    v > 0 ? formatINR(v) : ""
+                  }
+                  style={{ fill: "#0f172a", fontSize: 10, fontWeight: 700 }}
+                />
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>

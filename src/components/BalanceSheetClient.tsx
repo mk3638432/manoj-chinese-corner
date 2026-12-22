@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { computeWeekSummary } from "@/lib/calculations";
+import { useLedgerCacheUpdater } from "@/lib/queries";
 import type { AppSettings, WeekRecord } from "@/lib/types";
 import { cn, formatINR, formatShortDate, getSundayOfWeek, getTodayIST } from "@/lib/utils";
 import { DashboardCharts } from "./DashboardCharts";
@@ -79,8 +80,11 @@ export function BalanceSheetClient({
     toastTimer.current = setTimeout(() => setToast(null), 6500);
   }
 
+  const cache = useLedgerCacheUpdater();
+
   function replaceWeek(updated: WeekRecord) {
     setWeeks((prev) => prev.map((w) => (w.id === updated.id ? updated : w)));
+    cache.upsertWeek(updated);
   }
 
   const patchWeek = useCallback(
@@ -103,6 +107,7 @@ export function BalanceSheetClient({
         replaceWeek(data.week);
         if (data.nextWeek) {
           const nw: WeekRecord = data.nextWeek;
+          cache.upsertWeek(nw);
           setWeeks((prev) => {
             const exists = prev.some((w) => w.id === nw.id);
             const list = exists ? prev : [...prev, nw];
@@ -165,6 +170,7 @@ export function BalanceSheetClient({
         return;
       }
       const created: WeekRecord = data.week;
+      cache.upsertWeek(created);
       setWeeks((prev) => {
         const exists = prev.some((w) => w.id === created.id);
         const list = exists ? prev.map((w) => (w.id === created.id ? created : w)) : [...prev, created];

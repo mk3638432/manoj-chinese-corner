@@ -1,16 +1,14 @@
-import { AppShell } from "@/components/AppShell";
+"use client";
+
+import { LedgerPageWrapper } from "@/components/LedgerPageWrapper";
 import { SettingsClient } from "@/components/SettingsClient";
-import { getSettings, getStorageMode } from "@/lib/repository";
 
-export const dynamic = "force-dynamic";
-
-export default async function SettingsPage() {
-  const settings = await getSettings();
-  const mode = getStorageMode();
-
+export default function SettingsPage() {
   return (
-    <AppShell mode={mode} businessName={settings.businessName}>
-      <SettingsClient mode={mode} initialSettings={settings} />
-    </AppShell>
+    <LedgerPageWrapper>
+      {(data) => (
+        <SettingsClient mode={data.mode} initialSettings={data.settings} />
+      )}
+    </LedgerPageWrapper>
   );
 }

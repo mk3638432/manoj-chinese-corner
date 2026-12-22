@@ -1,16 +1,12 @@
-import { AppShell } from "@/components/AppShell";
+"use client";
+
+import { LedgerPageWrapper } from "@/components/LedgerPageWrapper";
 import { ReportsClient } from "@/components/ReportsClient";
-import { getSettings, getStorageMode, listWeeks } from "@/lib/repository";
 
-export const dynamic = "force-dynamic";
-
-export default async function ReportsPage() {
-  const [settings, weeks] = await Promise.all([getSettings(), listWeeks()]);
-  const mode = getStorageMode();
-
+export default function ReportsPage() {
   return (
-    <AppShell mode={mode} businessName={settings.businessName}>
-      <ReportsClient settings={settings} weeks={weeks} />
-    </AppShell>
+    <LedgerPageWrapper>
+      {(data) => <ReportsClient settings={data.settings} weeks={data.weeks} />}
+    </LedgerPageWrapper>
   );
 }
