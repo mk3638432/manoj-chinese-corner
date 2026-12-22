@@ -9,7 +9,12 @@ import {
   type WeekDoc,
   type WeekSnapshotState,
 } from "./models";
-import { buildBlankWeekFromSettings, createInitialSeedWeek, createInitialSettings } from "./seed";
+import {
+  buildBlankWeekFromSettings,
+  createInitialSeedWeek,
+  createInitialSettings,
+  createInitialSupplyItems,
+} from "./seed";
 import type {
   AppSettings,
   FixedCostPaymentEntry,
@@ -74,6 +79,7 @@ function toSettings(doc: SettingsDoc): AppSettings {
     menuItems: doc.menuItems,
     fixedCostTemplates: doc.fixedCostTemplates,
     variableCategories: doc.variableCategories,
+    supplyItems: doc.supplyItems ?? createInitialSupplyItems(),
     updatedAt: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : new Date().toISOString(),
   };
 }
@@ -151,6 +157,7 @@ async function ensureMongoSeeded(): Promise<void> {
       menuItems: initial.menuItems,
       fixedCostTemplates: initial.fixedCostTemplates,
       variableCategories: initial.variableCategories,
+      supplyItems: initial.supplyItems,
     });
     settingsDoc = await SettingsModel.findById("default").lean();
   }
@@ -187,15 +194,32 @@ export async function getSettings(): Promise<AppSettings> {
     await ensureMongoSeeded();
     const doc = await SettingsModel.findById("default").lean();
     if (!doc) throw new Error("Failed to load settings from MongoDB.");
+    // Backfill supplyItems once for existing MongoDB documents created before this feature
+    if ((doc as SettingsDoc).supplyItems === undefined) {
+      const defaults = createInitialSupplyItems();
+      const updated = await SettingsModel.findByIdAndUpdate(
+        "default",
+        { $set: { supplyItems: defaults } },
+        { new: true }
+      ).lean();
+      if (updated) return toSettings(updated as SettingsDoc);
+    }
     return toSettings(doc as SettingsDoc);
   }
   const store = await readLocalStore();
+  if (!store.settings.supplyItems) {
+    store.settings.supplyItems = createInitialSupplyItems();
+    await writeLocalStore(store);
+  }
   return store.settings;
 }
 
 export async function updateSettings(
   patch: Partial<
-    Pick<AppSettings, "businessName" | "menuItems" | "fixedCostTemplates" | "variableCategories">
+    Pick<
+      AppSettings,
+      "businessName" | "menuItems" | "fixedCostTemplates" | "variableCategories" | "supplyItems"
+    >
   >
 ): Promise<AppSettings> {
   if (isMongoConfigured()) {

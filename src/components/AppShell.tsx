@@ -7,6 +7,7 @@ import {
   Database,
   LayoutDashboard,
   Settings,
+  ShoppingBasket,
 } from "lucide-react";
 import type { StorageMode } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -18,9 +19,10 @@ interface AppShellProps {
 }
 
 const navItems = [
-  { href: "/", label: "Balance Sheet", icon: LayoutDashboard },
-  { href: "/reports", label: "Weekly Reports", icon: BarChart3 },
-  { href: "/settings", label: "Menu & Settings", icon: Settings },
+  { href: "/", label: "Balance Sheet", shortLabel: "Sheet", icon: LayoutDashboard },
+  { href: "/supplies", label: "Maligai & Essence", shortLabel: "Supplies", icon: ShoppingBasket },
+  { href: "/reports", label: "Weekly Reports", shortLabel: "Reports", icon: BarChart3 },
+  { href: "/settings", label: "Menu & Settings", shortLabel: "Settings", icon: Settings },
 ];
 
 export function AppShell({ mode, businessName, children }: AppShellProps) {
@@ -130,7 +132,7 @@ export function AppShell({ mode, businessName, children }: AppShellProps) {
 
       {/* Mobile Bottom Nav */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur md:hidden">
-        <div className="grid grid-cols-3">
+        <div className="grid grid-cols-4">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active =
@@ -141,13 +143,14 @@ export function AppShell({ mode, businessName, children }: AppShellProps) {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={true}
                 className={cn(
                   "flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors",
                   active ? "text-emerald-700" : "text-slate-500"
                 )}
               >
                 <Icon className="h-5 w-5" />
-                {item.label}
+                {item.shortLabel}
               </Link>
             );
           })}

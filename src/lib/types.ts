@@ -26,6 +26,21 @@ export interface VariableCategory {
   sortOrder: number;
 }
 
+export type SupplyGroup = "maligai" | "essence";
+
+export interface SupplyItem {
+  id: string;
+  group: SupplyGroup;
+  name: string;
+  tamilName?: string;
+  quantity: string;
+  unit?: string;
+  price?: number;
+  note?: string;
+  checked: boolean;
+  sortOrder: number;
+}
+
 export interface AppSettings {
   id: string;
   businessName: string;
@@ -34,6 +49,7 @@ export interface AppSettings {
   menuItems: MenuItem[];
   fixedCostTemplates: FixedCostTemplate[];
   variableCategories: VariableCategory[];
+  supplyItems?: SupplyItem[];
   updatedAt: string;
 }
 

@@ -1,5 +1,27 @@
-import type { AppSettings, WeekRecord } from "./types";
+import type { AppSettings, SupplyItem, WeekRecord } from "./types";
 import { buildWeekLabel, generateWeekDates } from "./utils";
+
+export function createInitialSupplyItems(): SupplyItem[] {
+  return [
+    // MALIGAI (from handwritten grocery slip 1)
+    { id: "sup_rice", group: "maligai", name: "Rice", tamilName: "அரிசி", quantity: "2", unit: "bags (சிப்பம்)", checked: false, sortOrder: 1 },
+    { id: "sup_oil", group: "maligai", name: "Oil", tamilName: "எண்ணெய்", quantity: "2", unit: "Can", checked: false, sortOrder: 2 },
+    { id: "sup_maida", group: "maligai", name: "Maida", tamilName: "மைதா", quantity: "5", unit: "kg", checked: false, sortOrder: 3 },
+    { id: "sup_cornflour", group: "maligai", name: "Cornflour", quantity: "5", unit: "kg", note: "Star brand", checked: false, sortOrder: 4 },
+    { id: "sup_salt", group: "maligai", name: "Salt", tamilName: "உப்பு", quantity: "10", unit: "pkts", checked: false, sortOrder: 5 },
+
+    // ESSENCE / SAUCES (from handwritten slip 2)
+    { id: "sup_green_chilli", group: "essence", name: "Green chilli sauce", quantity: "15", checked: false, sortOrder: 1 },
+    { id: "sup_soy_sauce", group: "essence", name: "Soy sauce", quantity: "10", checked: false, sortOrder: 2 },
+    { id: "sup_white_pepper", group: "essence", name: "White pepper", quantity: "2", checked: false, sortOrder: 3 },
+    { id: "sup_parcel_container", group: "essence", name: "Parcel container", quantity: "4", checked: false, sortOrder: 4 },
+    { id: "sup_carry_bag", group: "essence", name: "Carry bag", quantity: "7", checked: false, sortOrder: 5 },
+    { id: "sup_chutney_packet", group: "essence", name: "Chutney packet", quantity: "5", checked: false, sortOrder: 6 },
+    { id: "sup_dustbin_cover", group: "essence", name: "Dustbin cover", quantity: "1 + 1 sm", note: "76cm", checked: false, sortOrder: 7 },
+    { id: "sup_noodles", group: "essence", name: "Noodles", quantity: "60", unit: "pkts", checked: false, sortOrder: 8 },
+    { id: "sup_color_powder", group: "essence", name: "Color powder", quantity: "2", checked: false, sortOrder: 9 },
+  ];
+}
 
 export function createInitialSettings(): AppSettings {
   return {
@@ -41,6 +63,7 @@ export function createInitialSettings(): AppSettings {
       { key: "gas", name: "GAS", sortOrder: 7 },
       { key: "dustbin_cover", name: "DUSTBIN COVER", sortOrder: 8 },
     ],
+    supplyItems: createInitialSupplyItems(),
     updatedAt: new Date().toISOString(),
   };
 }

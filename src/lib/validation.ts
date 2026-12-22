@@ -74,9 +74,23 @@ export const variableCategorySchema = z.object({
   sortOrder: z.coerce.number().int().min(0).default(0),
 });
 
+export const supplyItemSchema = z.object({
+  id: z.string().trim().min(1).max(80),
+  group: z.enum(["maligai", "essence"]),
+  name: z.string().trim().min(1).max(80),
+  tamilName: z.string().trim().max(80).optional(),
+  quantity: z.string().trim().min(1).max(40),
+  unit: z.string().trim().max(30).optional(),
+  price: z.coerce.number().finite().min(0).optional(),
+  note: z.string().trim().max(120).optional(),
+  checked: z.boolean().default(false),
+  sortOrder: z.coerce.number().int().min(0).default(0),
+});
+
 export const updateSettingsSchema = z.object({
   businessName: z.string().trim().min(1).max(80).optional(),
   menuItems: z.array(menuItemSchema).optional(),
   fixedCostTemplates: z.array(fixedCostTemplateSchema).optional(),
   variableCategories: z.array(variableCategorySchema).optional(),
+  supplyItems: z.array(supplyItemSchema).optional(),
 });
