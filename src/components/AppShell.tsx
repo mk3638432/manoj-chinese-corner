@@ -12,6 +12,7 @@ import {
   Settings,
   ShoppingBasket,
 } from "lucide-react";
+import { clearAuthHint } from "./AuthGate";
 import type { StorageMode } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -124,6 +125,7 @@ export function AppShell({
               <button
                 type="button"
                 onClick={async () => {
+                  clearAuthHint();
                   queryClient.clear();
                   await signOut({ callbackUrl: "/" });
                 }}

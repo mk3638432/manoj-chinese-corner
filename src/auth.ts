@@ -4,7 +4,11 @@ import { isOwnerEmail, recordGoogleLogin } from "@/lib/access";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
-  session: { strategy: "jwt" },
+  session: {
+    strategy: "jwt",
+    maxAge: 30 * 24 * 60 * 60, // Stay signed in for 30 days
+    updateAge: 24 * 60 * 60,   // Refresh session cookie daily on activity
+  },
   providers: [
     Google({
       clientId: process.env.GOOGLE_CLIENT_ID ?? "",

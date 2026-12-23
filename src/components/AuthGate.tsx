@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { signIn, signOut } from "next-auth/react";
 import {
@@ -27,6 +28,53 @@ export interface AuthStatusPayload {
 }
 
 export const AUTH_STATUS_KEY = ["auth-status"] as const;
+const AUTH_HINT_STORAGE_KEY = "mcc_auth_hint_v1";
+const TEN_DAYS_MS = 10 * 24 * 60 * 60 * 1000;
+
+interface AuthHint {
+  email: string;
+  role: AccessRole;
+  expiresAt: number;
+}
+
+function readAuthHint(): AuthHint | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(AUTH_HINT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AuthHint;
+    if (!parsed.email || !parsed.expiresAt || Date.now() > parsed.expiresAt) {
+      window.localStorage.removeItem(AUTH_HINT_STORAGE_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearAuthHint() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(AUTH_HINT_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function writeAuthHint(email: string, role: AccessRole) {
+  if (typeof window === "undefined") return;
+  try {
+    const hint: AuthHint = {
+      email,
+      role,
+      expiresAt: Date.now() + TEN_DAYS_MS,
+    };
+    window.localStorage.setItem(AUTH_HINT_STORAGE_KEY, JSON.stringify(hint));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 async function fetchAuthStatus(): Promise<AuthStatusPayload> {
   const res = await fetch("/api/auth-status", { cache: "no-store" });
@@ -38,8 +86,8 @@ export function useAuthStatus() {
   return useQuery({
     queryKey: AUTH_STATUS_KEY,
     queryFn: fetchAuthStatus,
-    staleTime: 60 * 1000,
-    gcTime: 10 * 60 * 1000,
+    staleTime: 10 * 60 * 1000, // Keep verified status fresh for 10 min in memory
+    gcTime: 30 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
 }
@@ -68,13 +116,38 @@ function BrandCard({ children }: { children: React.ReactNode }) {
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const { data, isLoading, isFetching, refetch } = useAuthStatus();
+  const [hasValidHint, setHasValidHint] = useState(false);
+
+  // Read cached approval hint before first paint (hydration-safe, zero "Checking access..." flash)
+  useLayoutEffect(() => {
+    setHasValidHint(Boolean(readAuthHint()));
+  }, []);
+
+  // Keep local fast-pass hint synced with live server verification
+  // (Never used for API security — every API route verifies JWT + MongoDB on the server)
+  useEffect(() => {
+    if (!data) return;
+    if (data.configured && data.signedIn && data.user?.status === "approved") {
+      writeAuthHint(data.user.email, data.user.role);
+      setHasValidHint(true);
+    } else {
+      clearAuthHint();
+      setHasValidHint(false);
+    }
+  }, [data]);
+
+  // If this browser was verified as approved within the last 10 days, go straight to the
+  // dashboard without blocking on a "Checking access..." screen while server verifies in background.
+  if (isLoading && hasValidHint) {
+    return <>{children}</>;
+  }
 
   if (isLoading) {
     return (
       <BrandCard>
         <div className="flex items-center justify-center gap-2 py-4 text-xs text-slate-500">
           <RefreshCw className="h-4 w-4 animate-spin text-emerald-600" />
-          Checking access...
+          Loading...
         </div>
       </BrandCard>
     );
@@ -90,7 +163,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           </p>
           <p className="mt-1.5 leading-relaxed">
             For security, this dashboard is locked until these environment variables are
-            added to <code>.env.local</code> and Netlify:
+            added to <code>.env.local</code> and Vercel:
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-4 font-mono text-[11px]">
             <li>GOOGLE_CLIENT_ID</li>
@@ -179,6 +252,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={async () => {
+                clearAuthHint();
                 queryClient.clear();
                 await signOut({ callbackUrl: "/" });
               }}
@@ -211,6 +285,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => {
+                clearAuthHint();
                 queryClient.clear();
                 signIn("google", { callbackUrl: "/" }, { prompt: "select_account" });
               }}
@@ -221,6 +296,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={async () => {
+                clearAuthHint();
                 queryClient.clear();
                 await signOut({ callbackUrl: "/" });
               }}
