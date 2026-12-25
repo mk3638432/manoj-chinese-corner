@@ -52,6 +52,19 @@ const SupplyItemSchema = new Schema(
   { _id: false }
 );
 
+const InvestmentEntrySchema = new Schema(
+  {
+    id: { type: String, required: true },
+    date: { type: String, required: true },
+    type: { type: String, enum: ["initial", "improvement"], required: true },
+    category: { type: String, required: true },
+    title: { type: String, required: true },
+    amount: { type: Number, required: true, min: 0 },
+    note: { type: String },
+  },
+  { _id: false }
+);
+
 const AppSettingsSchema = new Schema(
   {
     _id: { type: String, required: true },
@@ -62,6 +75,7 @@ const AppSettingsSchema = new Schema(
     fixedCostTemplates: { type: [FixedCostTemplateSchema], default: [] },
     variableCategories: { type: [VariableCategorySchema], default: [] },
     supplyItems: { type: [SupplyItemSchema], default: undefined },
+    investments: { type: [InvestmentEntrySchema], default: [] },
   },
   { timestamps: true, versionKey: false }
 );
@@ -175,7 +189,11 @@ export type WeekDoc = Omit<WeekRecord, "id" | "history" | "createdAt" | "updated
 
 // Ensure dev HMR refreshes the model if new schema paths were added
 const existingSettingsModel = mongoose.models.AppSettings as Model<SettingsDoc> | undefined;
-if (existingSettingsModel && !existingSettingsModel.schema.path("supplyItems")) {
+if (
+  existingSettingsModel &&
+  (!existingSettingsModel.schema.path("supplyItems") ||
+    !existingSettingsModel.schema.path("investments"))
+) {
   delete mongoose.models.AppSettings;
 }
 const existingWeekModel = mongoose.models.Week as Model<WeekDoc> | undefined;

@@ -80,6 +80,7 @@ function toSettings(doc: SettingsDoc): AppSettings {
     fixedCostTemplates: doc.fixedCostTemplates,
     variableCategories: doc.variableCategories,
     supplyItems: doc.supplyItems ?? createInitialSupplyItems(),
+    investments: doc.investments ?? [],
     updatedAt: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : new Date().toISOString(),
   };
 }
@@ -218,7 +219,12 @@ export async function updateSettings(
   patch: Partial<
     Pick<
       AppSettings,
-      "businessName" | "menuItems" | "fixedCostTemplates" | "variableCategories" | "supplyItems"
+      | "businessName"
+      | "menuItems"
+      | "fixedCostTemplates"
+      | "variableCategories"
+      | "supplyItems"
+      | "investments"
     >
   >
 ): Promise<AppSettings> {

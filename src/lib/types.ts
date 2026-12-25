@@ -41,6 +41,18 @@ export interface SupplyItem {
   sortOrder: number;
 }
 
+export type InvestmentType = "initial" | "improvement";
+
+export interface InvestmentEntry {
+  id: string;
+  date: string; // YYYY-MM-DD
+  type: InvestmentType;
+  category: string;
+  title: string;
+  amount: number;
+  note?: string;
+}
+
 export interface AppSettings {
   id: string;
   businessName: string;
@@ -50,6 +62,7 @@ export interface AppSettings {
   fixedCostTemplates: FixedCostTemplate[];
   variableCategories: VariableCategory[];
   supplyItems?: SupplyItem[];
+  investments?: InvestmentEntry[];
   updatedAt: string;
 }
 

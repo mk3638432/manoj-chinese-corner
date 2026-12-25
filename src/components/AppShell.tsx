@@ -7,6 +7,7 @@ import { signOut } from "next-auth/react";
 import {
   BarChart3,
   Database,
+  Landmark,
   LayoutDashboard,
   LogOut,
   Settings,
@@ -27,6 +28,7 @@ interface AppShellProps {
 const navItems = [
   { href: "/", label: "Balance Sheet", shortLabel: "Sheet", icon: LayoutDashboard },
   { href: "/supplies", label: "Maligai & Essence", shortLabel: "Supplies", icon: ShoppingBasket },
+  { href: "/investments", label: "Investments", shortLabel: "Invest", icon: Landmark },
   { href: "/reports", label: "Weekly Reports", shortLabel: "Reports", icon: BarChart3 },
   { href: "/settings", label: "Menu & Settings", shortLabel: "Settings", icon: Settings },
 ];
@@ -164,7 +166,7 @@ export function AppShell({
 
       {/* Mobile Bottom Nav */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur md:hidden">
-        <div className="grid grid-cols-4">
+        <div className="grid grid-cols-5">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active =

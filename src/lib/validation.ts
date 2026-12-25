@@ -87,10 +87,21 @@ export const supplyItemSchema = z.object({
   sortOrder: z.coerce.number().int().min(0).default(0),
 });
 
+export const investmentEntrySchema = z.object({
+  id: z.string().trim().min(1).max(80),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  type: z.enum(["initial", "improvement"]),
+  category: z.string().trim().min(1).max(60),
+  title: z.string().trim().min(1).max(100),
+  amount: nonNegativeInt.refine((v) => v > 0, "Amount must be greater than 0"),
+  note: z.string().trim().max(240).optional(),
+});
+
 export const updateSettingsSchema = z.object({
   businessName: z.string().trim().min(1).max(80).optional(),
   menuItems: z.array(menuItemSchema).optional(),
   fixedCostTemplates: z.array(fixedCostTemplateSchema).optional(),
   variableCategories: z.array(variableCategorySchema).optional(),
   supplyItems: z.array(supplyItemSchema).optional(),
+  investments: z.array(investmentEntrySchema).optional(),
 });

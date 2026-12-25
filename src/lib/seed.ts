@@ -62,6 +62,7 @@ export function createInitialSettings(): AppSettings {
       { key: "maligai", name: "MALIGAI", sortOrder: 6 },
       { key: "gas", name: "GAS", sortOrder: 7 },
       { key: "dustbin_cover", name: "DUSTBIN COVER", sortOrder: 8 },
+      { key: "other", name: "OTHER", sortOrder: 9 },
     ],
     supplyItems: createInitialSupplyItems(),
     updatedAt: new Date().toISOString(),
