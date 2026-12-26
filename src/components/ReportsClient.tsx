@@ -238,6 +238,76 @@ export function ReportsClient({ settings, weeks }: ReportsClientProps) {
             </ResponsiveContainer>
           </div>
         </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <h3 className="mb-1 text-sm font-semibold text-slate-900">
+            Expense Mix by Week (Fixed vs Variable)
+          </h3>
+          <p className="mb-4 text-xs text-slate-500">
+            Steady fixed overheads vs fluctuating weekly purchases
+          </p>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis dataKey="label" tick={{ fill: "#64748b", fontSize: 11 }} />
+                <YAxis
+                  tick={{ fill: "#64748b", fontSize: 11 }}
+                  tickFormatter={(v) => (v >= 1000 ? `₹${v / 1000}k` : `₹${v}`)}
+                />
+                <Tooltip formatter={(value: number) => formatINR(value)} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Bar dataKey="Fixed" stackId="cost" fill="#0f766e" radius={[0, 0, 4, 4]} />
+                <Bar dataKey="Variable" stackId="cost" fill="#f59e0b" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <h3 className="mb-1 text-sm font-semibold text-slate-900">
+            Top Selling Menu Items (All Weeks)
+          </h3>
+          <p className="mb-4 text-xs text-slate-500">
+            Total itemized revenue ranking across all weeks
+          </p>
+          {topItems.every((t) => t.revenue === 0) ? (
+            <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-slate-200 text-sm text-slate-400">
+              No itemized sales logged yet.
+            </div>
+          ) : (
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={topItems.filter((t) => t.revenue > 0)}
+                  layout="vertical"
+                  margin={{ top: 4, right: 20, left: 10, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                  <XAxis
+                    type="number"
+                    tick={{ fill: "#64748b", fontSize: 11 }}
+                    tickFormatter={(v) => (v >= 1000 ? `₹${v / 1000}k` : `₹${v}`)}
+                  />
+                  <YAxis
+                    type="category"
+                    dataKey="code"
+                    width={42}
+                    tick={{ fill: "#334155", fontSize: 11, fontWeight: 700 }}
+                  />
+                  <Tooltip
+                    formatter={(value: number) => [formatINR(value), "Revenue"]}
+                    labelFormatter={(code) => {
+                      const hit = topItems.find((t) => t.code === code);
+                      return hit ? `${hit.name} (${hit.code})` : code;
+                    }}
+                  />
+                  <Bar dataKey="revenue" fill="#0284c7" radius={[0, 6, 6, 0]} barSize={20} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Week-by-Week Table */}

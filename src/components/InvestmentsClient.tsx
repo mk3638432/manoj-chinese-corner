@@ -6,6 +6,9 @@ import {
   Area,
   AreaChart,
   CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -252,6 +255,24 @@ export function InvestmentsClient({
   const visibleEntries =
     filter === "all" ? entries : entries.filter((e) => e.type === filter);
   const visibleTotal = visibleEntries.reduce((s, e) => s + e.amount, 0);
+
+  const INV_COLORS = [
+    "#0f766e",
+    "#0284c7",
+    "#f59e0b",
+    "#8b5cf6",
+    "#10b981",
+    "#e11d48",
+    "#64748b",
+    "#0ea5e9",
+  ];
+  const categoryMap = new Map<string, number>();
+  for (const e of entries) {
+    categoryMap.set(e.category, (categoryMap.get(e.category) ?? 0) + e.amount);
+  }
+  const categoryChartData = Array.from(categoryMap.entries())
+    .map(([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value);
 
   return (
     <div className="space-y-6">
@@ -578,68 +599,142 @@ export function InvestmentsClient({
         </div>
       </form>
 
-      {/* Overall Profit Trajectory Chart */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900">
-              Overall Profit Trajectory (Investment + Cumulative Weekly P&amp;L)
-            </h3>
-            <p className="text-xs text-slate-500">
-              Crosses the dashed <strong>₹0 line</strong> once all setup &amp; improvement
-              costs are recovered
-            </p>
+      {/* Overall Profit Trajectory + Category Breakdown Donut */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-7">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">
+                Overall Profit Trajectory (Investment + Cumulative Weekly P&amp;L)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Crosses the dashed <strong>₹0 line</strong> once all setup &amp; improvement
+                costs are recovered
+              </p>
+            </div>
+          </div>
+          <div className="h-64 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={chartData} margin={{ top: 10, right: 16, left: -6, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="netPosGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#0284c7" stopOpacity={0.25} />
+                    <stop offset="95%" stopColor="#0284c7" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis dataKey="label" tick={{ fill: "#64748b", fontSize: 11 }} />
+                <YAxis
+                  tick={{ fill: "#64748b", fontSize: 11 }}
+                  tickFormatter={(v) => `₹${Math.round(v / 1000)}k`}
+                />
+                <Tooltip
+                  formatter={(value: number) => [
+                    formatINR(value, { accountingNegative: true }),
+                    "Overall Position",
+                  ]}
+                  contentStyle={{
+                    borderRadius: 12,
+                    borderColor: "#e2e8f0",
+                    fontSize: 12,
+                  }}
+                />
+                <ReferenceLine
+                  y={0}
+                  stroke="#059669"
+                  strokeWidth={2}
+                  strokeDasharray="5 5"
+                  label={{
+                    value: "₹0 Break-Even",
+                    position: "insideTopRight",
+                    fill: "#047857",
+                    fontSize: 11,
+                    fontWeight: 700,
+                  }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="Net"
+                  stroke="#0284c7"
+                  strokeWidth={2.5}
+                  fill="url(#netPosGrad)"
+                  dot={{ r: 4, fill: "#0284c7" }}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
           </div>
         </div>
-        <div className="h-64 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 10, right: 16, left: -6, bottom: 0 }}>
-              <defs>
-                <linearGradient id="netPosGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#0284c7" stopOpacity={0.25} />
-                  <stop offset="95%" stopColor="#0284c7" stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-              <XAxis dataKey="label" tick={{ fill: "#64748b", fontSize: 11 }} />
-              <YAxis
-                tick={{ fill: "#64748b", fontSize: 11 }}
-                tickFormatter={(v) => `₹${Math.round(v / 1000)}k`}
-              />
-              <Tooltip
-                formatter={(value: number) => [
-                  formatINR(value, { accountingNegative: true }),
-                  "Overall Position",
-                ]}
-                contentStyle={{
-                  borderRadius: 12,
-                  borderColor: "#e2e8f0",
-                  fontSize: 12,
-                }}
-              />
-              <ReferenceLine
-                y={0}
-                stroke="#059669"
-                strokeWidth={2}
-                strokeDasharray="5 5"
-                label={{
-                  value: "₹0 Break-Even",
-                  position: "insideTopRight",
-                  fill: "#047857",
-                  fontSize: 11,
-                  fontWeight: 700,
-                }}
-              />
-              <Area
-                type="monotone"
-                dataKey="Net"
-                stroke="#0284c7"
-                strokeWidth={2.5}
-                fill="url(#netPosGrad)"
-                dot={{ r: 4, fill: "#0284c7" }}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
+
+        {/* Investment by Category Donut */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-5">
+          <div className="mb-3">
+            <h3 className="text-sm font-semibold text-slate-900">
+              Investment by Category
+            </h3>
+            <p className="text-xs text-slate-500">Where your shop capital went</p>
+          </div>
+          {categoryChartData.length === 0 ? (
+            <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-slate-200 text-sm text-slate-400">
+              Add investment items to see breakdown.
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <div className="relative h-44 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={categoryChartData}
+                      dataKey="value"
+                      nameKey="name"
+                      innerRadius={48}
+                      outerRadius={72}
+                      paddingAngle={2.5}
+                      strokeWidth={0}
+                    >
+                      {categoryChartData.map((entry, idx) => (
+                        <Cell
+                          key={entry.name}
+                          fill={INV_COLORS[idx % INV_COLORS.length]}
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(value: number) => formatINR(value)}
+                      contentStyle={{
+                        borderRadius: 12,
+                        borderColor: "#e2e8f0",
+                        fontSize: 12,
+                      }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                    Total
+                  </span>
+                  <span className="tabular-nums text-xs font-bold text-slate-900">
+                    {formatINR(totalInvestment)}
+                  </span>
+                </div>
+              </div>
+              <div className="grid max-h-24 grid-cols-2 gap-x-3 gap-y-1 overflow-y-auto text-[11px]">
+                {categoryChartData.map((c, idx) => (
+                  <div key={c.name} className="flex items-center justify-between gap-1">
+                    <span className="flex min-w-0 items-center gap-1.5 text-slate-600">
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: INV_COLORS[idx % INV_COLORS.length] }}
+                      />
+                      <span className="truncate">{c.name}</span>
+                    </span>
+                    <span className="tabular-nums shrink-0 font-semibold text-slate-800">
+                      {formatINR(c.value)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

@@ -7,6 +7,8 @@ import {
   Cell,
   LabelList,
   Legend,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -99,9 +101,32 @@ export function DashboardCharts({ week, summary }: DashboardChartsProps) {
     .sort((a, b) => b.amount - a.amount)
     .slice(0, 8);
 
+  const paymentData = [
+    { name: "Online / UPI", value: summary.totalOnlineRevenue, color: "#0284c7" },
+    { name: "Cash", value: summary.totalCashRevenue, color: "#10b981" },
+  ].filter((d) => d.value > 0);
+
+  const onlinePct =
+    summary.totalRevenue > 0
+      ? Math.round((summary.totalOnlineRevenue / summary.totalRevenue) * 100)
+      : 0;
+  const cashPct = summary.totalRevenue > 0 ? 100 - onlinePct : 0;
+
+  const itemChartData = summary.itemTotals
+    .map((it) => ({
+      code: it.code,
+      name: it.name,
+      Full: it.fullRevenue,
+      Half: it.halfRevenue,
+      Total: it.totalRevenue,
+    }))
+    .sort((a, b) => b.Total - a.Total);
+
+  const hasItemSales = itemChartData.some((i) => i.Total > 0);
+
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      {/* Daily Revenue Chart */}
+      {/* 1. Daily Revenue Chart */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <div className="mb-4 flex items-center justify-between">
           <div>
@@ -139,9 +164,7 @@ export function DashboardCharts({ week, summary }: DashboardChartsProps) {
                 <LabelList
                   dataKey="Total"
                   position="top"
-                  formatter={(v: number) =>
-                    v > 0 ? formatINR(v) : ""
-                  }
+                  formatter={(v: number) => (v > 0 ? formatINR(v) : "")}
                   style={{ fill: "#0f172a", fontSize: 10, fontWeight: 700 }}
                 />
               </Bar>
@@ -150,7 +173,7 @@ export function DashboardCharts({ week, summary }: DashboardChartsProps) {
         </div>
       </div>
 
-      {/* Expense Breakdown Chart */}
+      {/* 2. Top Expense Categories */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <div className="mb-4 flex items-center justify-between">
           <div>
@@ -158,7 +181,7 @@ export function DashboardCharts({ week, summary }: DashboardChartsProps) {
               Top Expense Categories
             </h3>
             <p className="text-xs text-slate-500">
-              Variable (amber) &amp; Fixed (slate-emerald)
+              Variable (amber) &amp; Fixed (teal)
             </p>
           </div>
           <span className="tabular-nums rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
@@ -175,7 +198,7 @@ export function DashboardCharts({ week, summary }: DashboardChartsProps) {
               <BarChart
                 data={costData}
                 layout="vertical"
-                margin={{ top: 4, right: 18, left: 16, bottom: 0 }}
+                margin={{ top: 4, right: 20, left: 16, bottom: 0 }}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
                 <XAxis
@@ -213,6 +236,153 @@ export function DashboardCharts({ week, summary }: DashboardChartsProps) {
                     />
                   ))}
                 </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </div>
+
+      {/* 3. Payment Method Split Donut (Online vs Cash) */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="mb-3 flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">
+              Payment Split (Online vs Cash)
+            </h3>
+            <p className="text-xs text-slate-500">Share of weekly revenue</p>
+          </div>
+        </div>
+        {paymentData.length === 0 ? (
+          <div className="flex h-56 items-center justify-center rounded-xl border border-dashed border-slate-200 text-sm text-slate-400">
+            No revenue logged for this week yet.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-2">
+            <div className="relative h-52 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={paymentData}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius={56}
+                    outerRadius={82}
+                    paddingAngle={4}
+                    strokeWidth={0}
+                  >
+                    {paymentData.map((entry) => (
+                      <Cell key={entry.name} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    formatter={(value: number) => formatINR(value)}
+                    contentStyle={{
+                      borderRadius: 12,
+                      borderColor: "#e2e8f0",
+                      fontSize: 12,
+                    }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  Total
+                </span>
+                <span className="tabular-nums text-base font-bold text-slate-900">
+                  {formatINR(summary.totalRevenue)}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div className="rounded-xl border border-sky-100 bg-sky-50/70 p-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5 font-semibold text-sky-900">
+                    <span className="h-2.5 w-2.5 rounded-full bg-sky-600" />
+                    Online / UPI
+                  </span>
+                  <span className="tabular-nums font-bold text-sky-700">
+                    {onlinePct}%
+                  </span>
+                </div>
+                <p className="tabular-nums mt-1 text-lg font-bold text-slate-900">
+                  {formatINR(summary.totalOnlineRevenue)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5 font-semibold text-emerald-900">
+                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                    Cash
+                  </span>
+                  <span className="tabular-nums font-bold text-emerald-700">
+                    {cashPct}%
+                  </span>
+                </div>
+                <p className="tabular-nums mt-1 text-lg font-bold text-slate-900">
+                  {formatINR(summary.totalCashRevenue)}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 4. Menu Item Sales Revenue Chart (Full vs Half) */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="mb-3 flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">
+              Menu Item Revenue (Full vs Half)
+            </h3>
+            <p className="text-xs text-slate-500">Top-performing items this week</p>
+          </div>
+          <span className="tabular-nums rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+            {formatINR(summary.totalItemizedRevenue)}
+          </span>
+        </div>
+        {!hasItemSales ? (
+          <div className="flex h-56 items-center justify-center rounded-xl border border-dashed border-slate-200 text-sm text-slate-400">
+            Log item counts to see dish-by-dish revenue.
+          </div>
+        ) : (
+          <div className="h-52 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={itemChartData}
+                margin={{ top: 10, right: 8, left: -12, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis
+                  dataKey="code"
+                  tick={{ fill: "#334155", fontSize: 11, fontWeight: 600 }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fill: "#64748b", fontSize: 11 }}
+                  axisLine={false}
+                  tickLine={false}
+                  tickFormatter={(v) => (v >= 1000 ? `₹${v / 1000}k` : `₹${v}`)}
+                />
+                <Tooltip
+                  formatter={(value: number, name: string) => [
+                    formatINR(value),
+                    `${name} plates`,
+                  ]}
+                  labelFormatter={(label) => {
+                    const hit = itemChartData.find((i) => i.code === label);
+                    return hit ? `${hit.name} (${hit.code})` : label;
+                  }}
+                  contentStyle={{
+                    borderRadius: 12,
+                    borderColor: "#e2e8f0",
+                    fontSize: 12,
+                  }}
+                />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Bar dataKey="Full" stackId="a" fill="#0284c7" radius={[0, 0, 4, 4]} />
+                <Bar dataKey="Half" stackId="a" fill="#10b981" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
