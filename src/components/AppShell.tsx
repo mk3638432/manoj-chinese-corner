@@ -26,11 +26,11 @@ interface AppShellProps {
 }
 
 const navItems = [
-  { href: "/", label: "Balance Sheet", shortLabel: "Sheet", icon: LayoutDashboard },
-  { href: "/supplies", label: "Maligai & Essence", shortLabel: "Supplies", icon: ShoppingBasket },
+  { href: "/", label: "Dashboard", shortLabel: "Home", icon: LayoutDashboard },
+  { href: "/supplies", label: "Supplies", shortLabel: "Supplies", icon: ShoppingBasket },
   { href: "/investments", label: "Investments", shortLabel: "Invest", icon: Landmark },
-  { href: "/reports", label: "Weekly Reports", shortLabel: "Reports", icon: BarChart3 },
-  { href: "/settings", label: "Menu & Settings", shortLabel: "Settings", icon: Settings },
+  { href: "/reports", label: "Reports", shortLabel: "Reports", icon: BarChart3 },
+  { href: "/settings", label: "Settings", shortLabel: "Settings", icon: Settings },
 ];
 
 export function AppShell({

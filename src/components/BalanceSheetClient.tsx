@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Lock,
   LockOpen,
+  PartyPopper,
   ReceiptIndianRupee,
   TrendingDown,
   TrendingUp,
@@ -23,6 +24,7 @@ import { cn, formatINR, formatShortDate, getSundayOfWeek, getTodayIST } from "@/
 import { PrimaryCharts, SecondaryCharts, WeekComparisonChart } from "./DashboardCharts";
 import { ExpensesSection } from "./ExpensesSection";
 import { ItemsSoldSection } from "./ItemsSoldSection";
+import { ProfitCelebration } from "./ProfitCelebration";
 import { RevenueSection } from "./RevenueSection";
 
 interface BalanceSheetClientProps {
@@ -59,6 +61,8 @@ export function BalanceSheetClient({
     canUndo: boolean;
   } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [celebrating, setCelebrating] = useState(false);
+  const prevProfitRef = useRef<{ weekId: string; inProfit: boolean } | null>(null);
 
   const activeIdx = weeks.findIndex((w) => w.id === activeId);
   const activeWeek = weeks[activeIdx] ?? weeks[0];
@@ -196,12 +200,54 @@ export function BalanceSheetClient({
     }
   }
 
+  const isPositiveProfit = Boolean(
+    summary && summary.profitLoss > 0 && summary.totalRevenue > 0
+  );
+
+  // Trigger 30-second celebration automatically when entering profit
+  // (either flipping from loss -> profit after saving, or once per session when opening a profitable week)
+  useEffect(() => {
+    if (!activeWeek) return;
+    const prev = prevProfitRef.current;
+    const key = `mcc_celebrated_${activeWeek.id}`;
+
+    if (prev && prev.weekId === activeWeek.id) {
+      if (!prev.inProfit && isPositiveProfit) {
+        setCelebrating(true);
+        try {
+          window.sessionStorage.setItem(key, "1");
+        } catch {
+          // ignore
+        }
+      }
+    } else if (isPositiveProfit) {
+      let already = false;
+      try {
+        already = window.sessionStorage.getItem(key) === "1";
+      } catch {
+        // ignore
+      }
+      if (!already) {
+        setCelebrating(true);
+        try {
+          window.sessionStorage.setItem(key, "1");
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    prevProfitRef.current = { weekId: activeWeek.id, inProfit: isPositiveProfit };
+  }, [activeWeek, isPositiveProfit]);
+
+  const dismissCelebration = useCallback(() => setCelebrating(false), []);
+
   if (!activeWeek || !summary) {
     return (
       <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
         <p className="text-base font-semibold text-slate-800">No weeks found yet</p>
         <p className="mt-1 text-sm text-slate-500">
-          Create your first weekly balance sheet to start tracking.
+          Create your first weekly summary to start tracking.
         </p>
         <button
           type="button"
@@ -219,6 +265,14 @@ export function BalanceSheetClient({
 
   return (
     <div className="space-y-5">
+      {/* 30-Second Profit Celebration Overlay + Banner */}
+      <ProfitCelebration
+        active={celebrating && isPositiveProfit}
+        weekLabel={activeWeek.label}
+        profitAmount={summary.profitLoss}
+        onDismiss={dismissCelebration}
+      />
+
       {/* Top Week Navigator */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-center gap-2">
@@ -330,10 +384,12 @@ export function BalanceSheetClient({
         />
         <div
           className={cn(
-            "col-span-2 rounded-2xl border p-4 shadow-xs sm:col-span-1",
-            isProfit
-              ? "border-emerald-200 bg-emerald-50/70"
-              : "border-rose-200 bg-rose-50/80"
+            "col-span-2 rounded-2xl border p-4 shadow-xs transition-all sm:col-span-1",
+            isPositiveProfit && celebrating
+              ? "border-amber-400 bg-gradient-to-br from-emerald-50 via-white to-amber-50 ring-2 ring-amber-300/80 shadow-md shadow-amber-200/60"
+              : isProfit
+                ? "border-emerald-200 bg-emerald-50/70"
+                : "border-rose-200 bg-rose-50/80"
           )}
         >
           <div className="flex items-center justify-between">
@@ -345,7 +401,16 @@ export function BalanceSheetClient({
             >
               Profit / Loss
             </span>
-            {isProfit ? (
+            {isPositiveProfit ? (
+              <button
+                type="button"
+                onClick={() => setCelebrating(true)}
+                className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 hover:bg-amber-100 hover:text-amber-700"
+                title="Replay 30s profit celebration!"
+              >
+                <PartyPopper className="h-3.5 w-3.5" />
+              </button>
+            ) : isProfit ? (
               <TrendingUp className="h-4 w-4 text-emerald-600" />
             ) : (
               <TrendingDown className="h-4 w-4 text-rose-600" />
@@ -378,10 +443,10 @@ export function BalanceSheetClient({
       <div className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs">
         {(
           [
-            { key: "overview", label: "Overview & Sheet" },
-            { key: "revenue", label: "Daily Revenue" },
-            { key: "items", label: "Items Sold" },
-            { key: "expenses", label: "Expenses & Fixed Costs" },
+            { key: "overview", label: "Overview" },
+            { key: "revenue", label: "Daily Sales" },
+            { key: "items", label: "Menu Counts" },
+            { key: "expenses", label: "Expenses" },
           ] as Array<{ key: TabKey; label: string }>
         ).map((item) => (
           <button
