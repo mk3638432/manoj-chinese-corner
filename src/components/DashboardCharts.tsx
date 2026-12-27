@@ -73,7 +73,7 @@ function RevenueTooltip({
   );
 }
 
-export function DashboardCharts({ week, summary }: DashboardChartsProps) {
+export function PrimaryCharts({ week, summary }: DashboardChartsProps) {
   const dailyData: DailyChartDatum[] = week.dailyEntries.map((d) => {
     const [y, m, day] = d.date.split("-").map(Number);
     const dt = new Date(Date.UTC(y, m - 1, day));
@@ -100,29 +100,6 @@ export function DashboardCharts({ week, summary }: DashboardChartsProps) {
   ]
     .sort((a, b) => b.amount - a.amount)
     .slice(0, 8);
-
-  const paymentData = [
-    { name: "Online / UPI", value: summary.totalOnlineRevenue, color: "#0284c7" },
-    { name: "Cash", value: summary.totalCashRevenue, color: "#10b981" },
-  ].filter((d) => d.value > 0);
-
-  const onlinePct =
-    summary.totalRevenue > 0
-      ? Math.round((summary.totalOnlineRevenue / summary.totalRevenue) * 100)
-      : 0;
-  const cashPct = summary.totalRevenue > 0 ? 100 - onlinePct : 0;
-
-  const itemChartData = summary.itemTotals
-    .map((it) => ({
-      code: it.code,
-      name: it.name,
-      Full: it.fullRevenue,
-      Half: it.halfRevenue,
-      Total: it.totalRevenue,
-    }))
-    .sort((a, b) => b.Total - a.Total);
-
-  const hasItemSales = itemChartData.some((i) => i.Total > 0);
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -241,7 +218,36 @@ export function DashboardCharts({ week, summary }: DashboardChartsProps) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
 
+export function SecondaryCharts({ summary }: { summary: ComputedWeekSummary }) {
+  const paymentData = [
+    { name: "Online / UPI", value: summary.totalOnlineRevenue, color: "#0284c7" },
+    { name: "Cash", value: summary.totalCashRevenue, color: "#10b981" },
+  ].filter((d) => d.value > 0);
+
+  const onlinePct =
+    summary.totalRevenue > 0
+      ? Math.round((summary.totalOnlineRevenue / summary.totalRevenue) * 100)
+      : 0;
+  const cashPct = summary.totalRevenue > 0 ? 100 - onlinePct : 0;
+
+  const itemChartData = summary.itemTotals
+    .map((it) => ({
+      code: it.code,
+      name: it.name,
+      Full: it.fullRevenue,
+      Half: it.halfRevenue,
+      Total: it.totalRevenue,
+    }))
+    .sort((a, b) => b.Total - a.Total);
+
+  const hasItemSales = itemChartData.some((i) => i.Total > 0);
+
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {/* 3. Payment Method Split Donut (Online vs Cash) */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <div className="mb-3 flex items-center justify-between">
@@ -388,6 +394,74 @@ export function DashboardCharts({ week, summary }: DashboardChartsProps) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+export function WeekComparisonChart({
+  currentLabel,
+  prevLabel,
+  currentSummary,
+  prevSummary,
+}: {
+  currentLabel: string;
+  prevLabel: string;
+  currentSummary: ComputedWeekSummary;
+  prevSummary: ComputedWeekSummary;
+}) {
+  const data = [
+    {
+      metric: "Revenue",
+      [prevLabel]: prevSummary.totalRevenue,
+      [currentLabel]: currentSummary.totalRevenue,
+    },
+    {
+      metric: "Variable",
+      [prevLabel]: prevSummary.totalVariableCost,
+      [currentLabel]: currentSummary.totalVariableCost,
+    },
+    {
+      metric: "Fixed",
+      [prevLabel]: prevSummary.totalFixedCost,
+      [currentLabel]: currentSummary.totalFixedCost,
+    },
+    {
+      metric: "Total Cost",
+      [prevLabel]: prevSummary.totalCost,
+      [currentLabel]: currentSummary.totalCost,
+    },
+  ];
+
+  return (
+    <div className="mt-4 h-56 w-full rounded-xl border border-slate-100 bg-slate-50/50 p-3">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+          <XAxis
+            dataKey="metric"
+            tick={{ fill: "#334155", fontSize: 11, fontWeight: 600 }}
+            axisLine={false}
+            tickLine={false}
+          />
+          <YAxis
+            tick={{ fill: "#64748b", fontSize: 11 }}
+            axisLine={false}
+            tickLine={false}
+            tickFormatter={(v) => (v >= 1000 ? `₹${v / 1000}k` : `₹${v}`)}
+          />
+          <Tooltip
+            formatter={(value: number) => formatINR(value)}
+            contentStyle={{
+              borderRadius: 12,
+              borderColor: "#e2e8f0",
+              fontSize: 12,
+            }}
+          />
+          <Legend wrapperStyle={{ fontSize: 11 }} />
+          <Bar dataKey={prevLabel} fill="#94a3b8" radius={[6, 6, 0, 0]} />
+          <Bar dataKey={currentLabel} fill="#059669" radius={[6, 6, 0, 0]} />
+        </BarChart>
+      </ResponsiveContainer>
     </div>
   );
 }

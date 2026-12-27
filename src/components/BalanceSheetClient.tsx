@@ -20,7 +20,7 @@ import { computeWeekSummary } from "@/lib/calculations";
 import { useLedgerCacheUpdater } from "@/lib/queries";
 import type { AppSettings, WeekRecord } from "@/lib/types";
 import { cn, formatINR, formatShortDate, getSundayOfWeek, getTodayIST } from "@/lib/utils";
-import { DashboardCharts } from "./DashboardCharts";
+import { PrimaryCharts, SecondaryCharts, WeekComparisonChart } from "./DashboardCharts";
 import { ExpensesSection } from "./ExpensesSection";
 import { ItemsSoldSection } from "./ItemsSoldSection";
 import { RevenueSection } from "./RevenueSection";
@@ -84,6 +84,20 @@ export function BalanceSheetClient({
   function replaceWeek(updated: WeekRecord) {
     setWeeks((prev) => prev.map((w) => (w.id === updated.id ? updated : w)));
     cache.upsertWeek(updated);
+  }
+
+  function openTab(nextTab: TabKey, targetId?: string) {
+    setTab(nextTab);
+    window.setTimeout(() => {
+      if (targetId) {
+        const el = document.getElementById(targetId);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "start" });
+          return;
+        }
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }, 40);
   }
 
   const patchWeek = useCallback(
@@ -389,7 +403,164 @@ export function BalanceSheetClient({
       {/* Active Tab Content */}
       {tab === "overview" && (
         <div className="space-y-5">
-          {/* Previous Week & Daily Average Comparison Strip */}
+          {/* 1. Primary high-usage charts: Daily Revenue & Top Expense Categories */}
+          <PrimaryCharts week={activeWeek} summary={summary} />
+
+          {/* 2. High-usage Summary Tables (moved above Payment Split & Menu Item charts) */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* Variable Cost Table */}
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs lg:col-span-4">
+              <div className="flex items-center justify-between bg-slate-100 px-4 py-2.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Variable Cost
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => openTab("expenses", "add-variable-expense")}
+                  className="text-[11px] font-semibold text-emerald-700 hover:underline"
+                >
+                  Edit
+                </button>
+              </div>
+              <table className="w-full text-sm">
+                <tbody className="divide-y divide-slate-100">
+                  {summary.variableByCategory.map((cat) => (
+                    <tr key={cat.key}>
+                      <td className="px-4 py-2 text-slate-700">{cat.name}</td>
+                      <td className="tabular-nums px-4 py-2 text-right font-medium text-slate-900">
+                        {formatINR(cat.amount)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold text-slate-900">
+                    <td className="px-4 py-2.5">TOTAL</td>
+                    <td className="tabular-nums px-4 py-2.5 text-right">
+                      {formatINR(summary.totalVariableCost)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            {/* Fixed Cost Table */}
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs lg:col-span-4">
+              <div className="flex items-center justify-between bg-slate-100 px-4 py-2.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Fixed Cost (Week)
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => openTab("expenses")}
+                  className="text-[11px] font-semibold text-emerald-700 hover:underline"
+                >
+                  Edit
+                </button>
+              </div>
+              <table className="w-full text-sm">
+                <tbody className="divide-y divide-slate-100">
+                  {activeWeek.fixedCosts.map((f) => {
+                    const paid = summary.fixedPaidByKey[f.key] ?? 0;
+                    const balance = f.amount - paid;
+                    return (
+                      <tr key={f.key}>
+                        <td className="px-4 py-2 text-slate-700">
+                          <div>
+                            {f.name}
+                            {f.isOverride && (
+                              <span className="ml-1.5 rounded bg-amber-100 px-1 py-0.5 text-[10px] font-semibold text-amber-800">
+                                override
+                              </span>
+                            )}
+                          </div>
+                          {paid > 0 && (
+                            <p className="tabular-nums text-[11px] text-emerald-700">
+                              Paid {formatINR(paid)}
+                              {balance > 0
+                                ? ` · Left ${formatINR(balance)}`
+                                : balance === 0
+                                  ? " · Settled"
+                                  : ` · +${formatINR(Math.abs(balance))} extra`}
+                            </p>
+                          )}
+                        </td>
+                        <td className="tabular-nums px-4 py-2 text-right font-medium text-slate-900">
+                          {formatINR(f.amount)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold text-slate-900">
+                    <td className="px-4 py-2.5">TOTAL</td>
+                    <td className="tabular-nums px-4 py-2.5 text-right">
+                      {formatINR(summary.totalFixedCost)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            {/* Revenue Summary Table */}
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs lg:col-span-4">
+              <div className="flex items-center justify-between bg-sky-600 px-4 py-2.5 text-white">
+                <h3 className="text-xs font-bold uppercase tracking-wider">Revenue</h3>
+                <button
+                  type="button"
+                  onClick={() => openTab("revenue")}
+                  className="text-[11px] font-semibold text-sky-100 hover:text-white hover:underline"
+                >
+                  Edit
+                </button>
+              </div>
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-500">
+                    <th className="px-3 py-2 text-left font-semibold">Date</th>
+                    <th className="px-2 py-2 text-right font-semibold">Total</th>
+                    <th className="px-2 py-2 text-right font-semibold">Online</th>
+                    <th className="px-3 py-2 text-right font-semibold">Cash</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {activeWeek.dailyEntries.map((d) => (
+                    <tr key={d.date}>
+                      <td className="whitespace-nowrap px-3 py-2 font-medium text-slate-700">
+                        {formatShortDate(d.date).replace(/, \d{4}$/, "")}
+                      </td>
+                      <td className="tabular-nums px-2 py-2 text-right font-semibold text-slate-900">
+                        {d.totalRevenue > 0 ? formatINR(d.totalRevenue) : "—"}
+                      </td>
+                      <td className="tabular-nums px-2 py-2 text-right text-sky-700">
+                        {d.onlineRevenue > 0 ? formatINR(d.onlineRevenue) : "—"}
+                      </td>
+                      <td className="tabular-nums px-3 py-2 text-right text-emerald-700">
+                        {d.cashRevenue > 0 ? formatINR(d.cashRevenue) : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold text-slate-900">
+                    <td className="px-3 py-2.5">TOTAL</td>
+                    <td className="tabular-nums px-2 py-2.5 text-right">
+                      {formatINR(summary.totalRevenue)}
+                    </td>
+                    <td className="tabular-nums px-2 py-2.5 text-right">
+                      {formatINR(summary.totalOnlineRevenue)}
+                    </td>
+                    <td className="tabular-nums px-3 py-2.5 text-right">
+                      {formatINR(summary.totalCashRevenue)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          {/* 3. Previous Week Average & Comparison (with Comparison Bar Chart) */}
           {prevWeek && prevSummary ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -482,6 +653,13 @@ export function BalanceSheetClient({
                   </p>
                 </div>
               </div>
+
+              <WeekComparisonChart
+                currentLabel={activeWeek.label}
+                prevLabel={prevWeek.label}
+                currentSummary={summary}
+                prevSummary={prevSummary}
+              />
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600 shadow-xs">
@@ -503,163 +681,10 @@ export function BalanceSheetClient({
             </div>
           )}
 
-          <DashboardCharts week={activeWeek} summary={summary} />
+          {/* 4. Secondary charts: Payment Split & Menu Item Revenue */}
+          <SecondaryCharts summary={summary} />
 
-          {/* Clean Spreadsheet-Style Summary Grid */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            {/* Variable Cost Table */}
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs lg:col-span-4">
-              <div className="flex items-center justify-between bg-slate-100 px-4 py-2.5">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Variable Cost
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setTab("expenses")}
-                  className="text-[11px] font-semibold text-emerald-700 hover:underline"
-                >
-                  Edit
-                </button>
-              </div>
-              <table className="w-full text-sm">
-                <tbody className="divide-y divide-slate-100">
-                  {summary.variableByCategory.map((cat) => (
-                    <tr key={cat.key}>
-                      <td className="px-4 py-2 text-slate-700">{cat.name}</td>
-                      <td className="tabular-nums px-4 py-2 text-right font-medium text-slate-900">
-                        {formatINR(cat.amount)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold text-slate-900">
-                    <td className="px-4 py-2.5">TOTAL</td>
-                    <td className="tabular-nums px-4 py-2.5 text-right">
-                      {formatINR(summary.totalVariableCost)}
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-
-            {/* Fixed Cost Table */}
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs lg:col-span-4">
-              <div className="flex items-center justify-between bg-slate-100 px-4 py-2.5">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Fixed Cost (Week)
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setTab("expenses")}
-                  className="text-[11px] font-semibold text-emerald-700 hover:underline"
-                >
-                  Edit
-                </button>
-              </div>
-              <table className="w-full text-sm">
-                <tbody className="divide-y divide-slate-100">
-                  {activeWeek.fixedCosts.map((f) => {
-                    const paid = summary.fixedPaidByKey[f.key] ?? 0;
-                    const balance = f.amount - paid;
-                    return (
-                      <tr key={f.key}>
-                        <td className="px-4 py-2 text-slate-700">
-                          <div>
-                            {f.name}
-                            {f.isOverride && (
-                              <span className="ml-1.5 rounded bg-amber-100 px-1 py-0.5 text-[10px] font-semibold text-amber-800">
-                                override
-                              </span>
-                            )}
-                          </div>
-                          {paid > 0 && (
-                            <p className="tabular-nums text-[11px] text-emerald-700">
-                              Paid {formatINR(paid)}
-                              {balance > 0
-                                ? ` · Left ${formatINR(balance)}`
-                                : balance === 0
-                                  ? " · Settled"
-                                  : ` · +${formatINR(Math.abs(balance))} extra`}
-                            </p>
-                          )}
-                        </td>
-                        <td className="tabular-nums px-4 py-2 text-right font-medium text-slate-900">
-                          {formatINR(f.amount)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-                <tfoot>
-                  <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold text-slate-900">
-                    <td className="px-4 py-2.5">TOTAL</td>
-                    <td className="tabular-nums px-4 py-2.5 text-right">
-                      {formatINR(summary.totalFixedCost)}
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-
-            {/* Revenue Summary Table */}
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs lg:col-span-4">
-              <div className="flex items-center justify-between bg-sky-600 px-4 py-2.5 text-white">
-                <h3 className="text-xs font-bold uppercase tracking-wider">Revenue</h3>
-                <button
-                  type="button"
-                  onClick={() => setTab("revenue")}
-                  className="text-[11px] font-semibold text-sky-100 hover:text-white hover:underline"
-                >
-                  Edit
-                </button>
-              </div>
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-500">
-                    <th className="px-3 py-2 text-left font-semibold">Date</th>
-                    <th className="px-2 py-2 text-right font-semibold">Total</th>
-                    <th className="px-2 py-2 text-right font-semibold">Online</th>
-                    <th className="px-3 py-2 text-right font-semibold">Cash</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {activeWeek.dailyEntries.map((d) => (
-                    <tr key={d.date}>
-                      <td className="whitespace-nowrap px-3 py-2 font-medium text-slate-700">
-                        {formatShortDate(d.date).replace(/, \d{4}$/, "")}
-                      </td>
-                      <td className="tabular-nums px-2 py-2 text-right font-semibold text-slate-900">
-                        {d.totalRevenue > 0 ? formatINR(d.totalRevenue) : "—"}
-                      </td>
-                      <td className="tabular-nums px-2 py-2 text-right text-sky-700">
-                        {d.onlineRevenue > 0 ? formatINR(d.onlineRevenue) : "—"}
-                      </td>
-                      <td className="tabular-nums px-3 py-2 text-right text-emerald-700">
-                        {d.cashRevenue > 0 ? formatINR(d.cashRevenue) : "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold text-slate-900">
-                    <td className="px-3 py-2.5">TOTAL</td>
-                    <td className="tabular-nums px-2 py-2.5 text-right">
-                      {formatINR(summary.totalRevenue)}
-                    </td>
-                    <td className="tabular-nums px-2 py-2.5 text-right">
-                      {formatINR(summary.totalOnlineRevenue)}
-                    </td>
-                    <td className="tabular-nums px-3 py-2.5 text-right">
-                      {formatINR(summary.totalCashRevenue)}
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          </div>
-
-          {/* Menu Sales Snapshot Strip */}
+          {/* 5. Menu Sales Snapshot Strip */}
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
             <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
               <div>
@@ -672,7 +697,7 @@ export function BalanceSheetClient({
               </div>
               <button
                 type="button"
-                onClick={() => setTab("items")}
+                onClick={() => openTab("items")}
                 className="text-xs font-semibold text-sky-700 hover:underline"
               >
                 Open Counter / Grid →

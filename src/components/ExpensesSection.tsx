@@ -184,8 +184,9 @@ export function ExpensesSection({
     <div className="space-y-6">
       {/* Add Variable Expense Quick Form */}
       <form
+        id="add-variable-expense"
         onSubmit={handleAdd}
-        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+        className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
       >
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
