@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import {
   Bar,
@@ -15,6 +16,7 @@ import {
 } from "recharts";
 import { ArrowUpRight, Download, FileJson } from "lucide-react";
 import { computeWeekSummary } from "@/lib/calculations";
+import { MonthlyReportView } from "./MonthlyReportView";
 import type { AppSettings, WeekRecord } from "@/lib/types";
 import { cn, formatINR } from "@/lib/utils";
 
@@ -24,6 +26,7 @@ interface ReportsClientProps {
 }
 
 export function ReportsClient({ settings, weeks }: ReportsClientProps) {
+  const [viewMode, setViewMode] = useState<"weekly" | "monthly">("weekly");
   const chronological = [...weeks].sort((a, b) =>
     a.weekStartDate.localeCompare(b.weekStartDate)
   );
@@ -99,14 +102,41 @@ export function ReportsClient({ settings, weeks }: ReportsClientProps) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900">
-            Weekly Reports &amp; Comparisons
+            {viewMode === "weekly" ? "Weekly Reports & Comparisons" : "Monthly Profit Report"}
           </h1>
           <p className="text-sm text-slate-500">
-            Compare revenue, costs, food cost %, and profit across {weeks.length}{" "}
-            {weeks.length === 1 ? "week" : "weeks"}.
+            {viewMode === "weekly"
+              ? `Compare revenue, costs, food cost %, and profit across ${weeks.length} ${weeks.length === 1 ? "week" : "weeks"}.`
+              : "Exact calendar-month profit (28/30/31 days) with zero double-counting of monthly bills."}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl bg-slate-200/70 p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("weekly")}
+              className={cn(
+                "rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                viewMode === "weekly"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              )}
+            >
+              Weekly
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("monthly")}
+              className={cn(
+                "rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                viewMode === "monthly"
+                  ? "bg-emerald-600 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              )}
+            >
+              Monthly (Exact)
+            </button>
+          </div>
           <a
             href="/api/export?format=csv"
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -122,6 +152,10 @@ export function ReportsClient({ settings, weeks }: ReportsClientProps) {
         </div>
       </div>
 
+      {viewMode === "monthly" ? (
+        <MonthlyReportView settings={settings} weeks={weeks} />
+      ) : (
+      <>
       {/* Aggregate KPI Cards */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
@@ -463,6 +497,8 @@ export function ReportsClient({ settings, weeks }: ReportsClientProps) {
           </table>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }
