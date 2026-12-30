@@ -17,6 +17,7 @@ import {
 } from "./seed";
 import type {
   AppSettings,
+  AttendanceStatus,
   FixedCostPaymentEntry,
   StorageMode,
   VariableExpenseEntry,
@@ -53,6 +54,7 @@ function captureSnapshot(week: WeekRecord): WeekSnapshotState {
     menuSnapshot: structuredClone(week.menuSnapshot),
     fixedCosts: structuredClone(week.fixedCosts),
     fixedCostPayments: structuredClone(week.fixedCostPayments ?? []),
+    attendance: structuredClone(week.attendance ?? {}),
     variableExpenses: structuredClone(week.variableExpenses),
     dailyEntries: structuredClone(week.dailyEntries),
   };
@@ -98,6 +100,7 @@ function toWeek(doc: WeekDoc): WeekRecord {
     menuSnapshot: doc.menuSnapshot,
     fixedCosts: doc.fixedCosts,
     fixedCostPayments: doc.fixedCostPayments ?? [],
+    attendance: (doc.attendance ?? {}) as Record<string, Record<string, AttendanceStatus>>,
     variableExpenses: doc.variableExpenses,
     dailyEntries: doc.dailyEntries.map((d) => ({
       date: d.date,
@@ -379,6 +382,7 @@ async function mutateWeek(
           notes: updated.notes,
           fixedCosts: updated.fixedCosts,
           fixedCostPayments: updated.fixedCostPayments ?? [],
+          attendance: updated.attendance ?? {},
           variableExpenses: updated.variableExpenses,
           dailyEntries: updated.dailyEntries,
           menuSnapshot: updated.menuSnapshot,
@@ -442,6 +446,7 @@ export async function undoWeekChange(
           menuSnapshot: prev.state.menuSnapshot,
           fixedCosts: prev.state.fixedCosts,
           fixedCostPayments: prev.state.fixedCostPayments ?? [],
+          attendance: prev.state.attendance ?? {},
           variableExpenses: prev.state.variableExpenses,
           dailyEntries: prev.state.dailyEntries,
           undoStack,
@@ -509,6 +514,7 @@ export async function redoWeekChange(
           menuSnapshot: next.state.menuSnapshot,
           fixedCosts: next.state.fixedCosts,
           fixedCostPayments: next.state.fixedCostPayments ?? [],
+          attendance: next.state.attendance ?? {},
           variableExpenses: next.state.variableExpenses,
           dailyEntries: next.state.dailyEntries,
           undoStack: undoStack.slice(-MAX_HISTORY),
@@ -701,6 +707,82 @@ export async function deleteFixedCostPayment(weekId: string, paymentId: string) 
     ...week,
     fixedCostPayments: (week.fixedCostPayments ?? []).filter((p) => p.id !== paymentId),
   }));
+}
+
+/**
+ * Updates daily attendance for a daily-rate staff member and automatically recalculates
+ * their weekly salary in `week.fixedCosts`:
+ *  - present     = 100% pay
+ *  - shop_leave  = 50% pay (leave given from our side — 50% deducted)
+ *  - self_leave  = 0% pay  (employee took leave — 100% deducted)
+ */
+export async function setStaffAttendance(
+  weekId: string,
+  input: { staffKey: string; date: string; status: AttendanceStatus }
+) {
+  const settings = await getSettings();
+  const tpl = settings.fixedCostTemplates.find((t) => t.key === input.staffKey);
+  const dailyRate = tpl ? Number(tpl.rate) || 0 : 0;
+
+  const statusLabel =
+    input.status === "present"
+      ? "Present (100%)"
+      : input.status === "shop_leave"
+        ? "Our-side leave (50%)"
+        : "Self leave (0%)";
+
+  return mutateWeek(
+    weekId,
+    `${tpl?.weeklyLabel || tpl?.name || input.staffKey} · ${formatTinyDate(input.date)}: ${statusLabel}`,
+    (week) => {
+      const nextAttendance: Record<string, Record<string, AttendanceStatus>> = {
+        ...(week.attendance ?? {}),
+        [input.staffKey]: {
+          ...((week.attendance ?? {})[input.staffKey] ?? {}),
+          [input.date]: input.status,
+        },
+      };
+
+      const staffMap = nextAttendance[input.staffKey];
+      let presentDays = 0;
+      let shopLeaveDays = 0;
+      let selfLeaveDays = 0;
+
+      for (const d of week.dailyEntries) {
+        const st = staffMap[d.date] ?? "present";
+        if (st === "present") presentDays += 1;
+        else if (st === "shop_leave") shopLeaveDays += 1;
+        else selfLeaveDays += 1;
+      }
+
+      const calculatedSalary = Math.round(
+        presentDays * dailyRate + shopLeaveDays * dailyRate * 0.5
+      );
+
+      const parts: string[] = [`${presentDays}P`];
+      if (shopLeaveDays > 0) parts.push(`${shopLeaveDays} Our-side(50%)`);
+      if (selfLeaveDays > 0) parts.push(`${selfLeaveDays} Self(0%)`);
+      const note =
+        dailyRate > 0
+          ? `${parts.join(" · ")} @ ₹${dailyRate.toLocaleString("en-IN")}/day`
+          : parts.join(" · ");
+
+      return {
+        ...week,
+        attendance: nextAttendance,
+        fixedCosts: week.fixedCosts.map((fc) =>
+          fc.key === input.staffKey && dailyRate > 0
+            ? {
+                ...fc,
+                amount: calculatedSalary,
+                isOverride: calculatedSalary !== fc.defaultAmount,
+                note,
+              }
+            : fc
+        ),
+      };
+    }
+  );
 }
 
 export async function toggleWeekStatus(weekId: string): Promise<{

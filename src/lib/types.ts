@@ -111,6 +111,8 @@ export interface WeekHistoryMeta {
   lastRedoLabel?: string;
 }
 
+export type AttendanceStatus = "present" | "shop_leave" | "self_leave";
+
 export interface WeekRecord {
   id: string;
   weekStartDate: string; // YYYY-MM-DD (Sunday)
@@ -121,6 +123,7 @@ export interface WeekRecord {
   menuSnapshot: MenuItem[];
   fixedCosts: WeeklyFixedCostItem[];
   fixedCostPayments?: FixedCostPaymentEntry[];
+  attendance?: Record<string, Record<string, AttendanceStatus>>;
   variableExpenses: VariableExpenseEntry[];
   dailyEntries: DailyEntry[];
   history?: WeekHistoryMeta;

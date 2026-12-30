@@ -12,6 +12,7 @@ import {
   redoWeekChange,
   saveDailyItemSales,
   saveDailyRevenue,
+  setStaffAttendance,
   setVariableCategoryTotal,
   syncWeekMenuFromSettings,
   toggleWeekStatus,
@@ -23,6 +24,7 @@ import {
   addVariableExpenseSchema,
   dailyRevenueSchema,
   itemSalesUpdateSchema,
+  setAttendanceSchema,
   setVariableCategoryTotalSchema,
   updateFixedCostSchema,
 } from "@/lib/validation";
@@ -131,6 +133,14 @@ export async function PATCH(
           return NextResponse.json({ error: "paymentId is required." }, { status: 400 });
         }
         result = await deleteFixedCostPayment(weekId, paymentId);
+        break;
+      }
+      case "setAttendance": {
+        const parsed = setAttendanceSchema.safeParse(body.payload);
+        if (!parsed.success) {
+          return NextResponse.json({ error: "Invalid attendance input.", details: parsed.error.flatten() }, { status: 400 });
+        }
+        result = await setStaffAttendance(weekId, parsed.data);
         break;
       }
       case "toggleStatus": {

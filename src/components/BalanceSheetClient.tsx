@@ -825,6 +825,8 @@ export function BalanceSheetClient({
           week={activeWeek}
           summary={summary}
           variableCategories={initialSettings.variableCategories}
+          fixedCostTemplates={initialSettings.fixedCostTemplates}
+          onSetAttendance={(payload) => patchWeek("setAttendance", payload)}
           onAddExpense={(payload) => patchWeek("addExpense", payload)}
           onDeleteExpense={(expenseId) => patchWeek("deleteExpense", { expenseId })}
           onSetCategoryTotal={(payload) => patchWeek("setCategoryTotal", payload)}

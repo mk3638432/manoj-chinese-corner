@@ -44,6 +44,12 @@ export const addFixedCostPaymentSchema = z.object({
   note: z.string().max(200).optional(),
 });
 
+export const setAttendanceSchema = z.object({
+  staffKey: z.string().min(1).max(60),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  status: z.enum(["present", "shop_leave", "self_leave"]),
+});
+
 export const createWeekSchema = z.object({
   weekStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });

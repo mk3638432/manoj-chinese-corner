@@ -2,13 +2,26 @@
 
 import { useState } from "react";
 import { Check, Loader2, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
-import type { ComputedWeekSummary, VariableCategory, WeekRecord } from "@/lib/types";
+import { AttendanceCard } from "./AttendanceCard";
+import type {
+  AttendanceStatus,
+  ComputedWeekSummary,
+  FixedCostTemplate,
+  VariableCategory,
+  WeekRecord,
+} from "@/lib/types";
 import { formatINR, formatTinyDate, getTodayIST } from "@/lib/utils";
 
 interface ExpensesSectionProps {
   week: WeekRecord;
   summary: ComputedWeekSummary;
   variableCategories: VariableCategory[];
+  fixedCostTemplates: FixedCostTemplate[];
+  onSetAttendance: (payload: {
+    staffKey: string;
+    date: string;
+    status: AttendanceStatus;
+  }) => Promise<void>;
   onAddExpense: (payload: {
     date: string;
     categoryKey: string;
@@ -47,6 +60,8 @@ export function ExpensesSection({
   week,
   summary,
   variableCategories,
+  fixedCostTemplates,
+  onSetAttendance,
   onAddExpense,
   onDeleteExpense,
   onSetCategoryTotal,
@@ -289,6 +304,13 @@ export function ExpensesSection({
           </div>
         )}
       </form>
+
+      {/* Staff Attendance & Auto-Salary Calculator */}
+      <AttendanceCard
+        week={week}
+        fixedCostTemplates={fixedCostTemplates}
+        onSetAttendance={onSetAttendance}
+      />
 
       {/* Side-by-side Variable Category Totals + Fixed Costs */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

@@ -150,6 +150,7 @@ const WeekSchema = new Schema(
     menuSnapshot: { type: [MenuItemSchema], default: [] },
     fixedCosts: { type: [WeeklyFixedCostSchema], default: [] },
     fixedCostPayments: { type: [FixedCostPaymentSchema], default: [] },
+    attendance: { type: Schema.Types.Mixed, default: {} },
     variableExpenses: { type: [VariableExpenseSchema], default: [] },
     dailyEntries: { type: [DailyEntrySchema], default: [] },
     undoStack: { type: [HistoryEntrySchema], default: [] },
@@ -169,6 +170,7 @@ export interface WeekSnapshotState {
   menuSnapshot: WeekRecord["menuSnapshot"];
   fixedCosts: WeekRecord["fixedCosts"];
   fixedCostPayments?: WeekRecord["fixedCostPayments"];
+  attendance?: WeekRecord["attendance"];
   variableExpenses: WeekRecord["variableExpenses"];
   dailyEntries: WeekRecord["dailyEntries"];
 }
@@ -200,7 +202,8 @@ const existingWeekModel = mongoose.models.Week as Model<WeekDoc> | undefined;
 if (
   existingWeekModel &&
   (!existingWeekModel.schema.path("undoStack") ||
-    !existingWeekModel.schema.path("fixedCostPayments"))
+    !existingWeekModel.schema.path("fixedCostPayments") ||
+    !existingWeekModel.schema.path("attendance"))
 ) {
   delete mongoose.models.Week;
 }
