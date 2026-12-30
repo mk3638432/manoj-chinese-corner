@@ -92,6 +92,7 @@ export interface VariableExpenseEntry {
   categoryName: string;
   amount: number;
   note?: string;
+  receiptUrl?: string; // Compressed JPEG data URL
 }
 
 export interface DailyEntry {

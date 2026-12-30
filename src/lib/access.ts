@@ -1,6 +1,7 @@
 import fs from "fs/promises";
 import path from "path";
 import { connectMongo, isMongoConfigured } from "./mongodb";
+import { sendAccessRequestNotification } from "./notify";
 import {
   AccessUserModel,
   type AccessRole,
@@ -109,6 +110,9 @@ export async function recordGoogleLogin(input: {
         requestedAt: now,
         lastLoginAt: now,
       });
+      if (!isOwner) {
+        void sendAccessRequestNotification({ email, name: input.name });
+      }
       return toAccessUser(created.toObject() as AccessUserDoc);
     }
 
@@ -141,6 +145,9 @@ export async function recordGoogleLogin(input: {
     };
     users.push(entry);
     await writeLocalUsers(users);
+    if (!isOwner) {
+      void sendAccessRequestNotification({ email, name: input.name });
+    }
     return entry;
   }
 

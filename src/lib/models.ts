@@ -113,6 +113,7 @@ const VariableExpenseSchema = new Schema(
     categoryName: { type: String, required: true },
     amount: { type: Number, required: true, min: 0 },
     note: { type: String },
+    receiptUrl: { type: String },
   },
   { _id: false }
 );

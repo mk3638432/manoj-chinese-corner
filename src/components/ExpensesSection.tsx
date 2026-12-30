@@ -1,7 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Loader2, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { useRef, useState } from "react";
+import {
+  Camera,
+  Check,
+  Image as ImageIcon,
+  Loader2,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Trash2,
+  X,
+} from "lucide-react";
+import { compressReceiptImage } from "@/lib/image-compress";
 import { AttendanceCard } from "./AttendanceCard";
 import type {
   AttendanceStatus,
@@ -28,6 +39,7 @@ interface ExpensesSectionProps {
     categoryName: string;
     amount: number;
     note?: string;
+    receiptUrl?: string;
   }) => Promise<void>;
   onDeleteExpense: (expenseId: string) => Promise<void>;
   onSetCategoryTotal: (payload: {
@@ -79,6 +91,14 @@ export function ExpensesSection({
   );
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
+  const [compressing, setCompressing] = useState(false);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
+  const [viewingReceipt, setViewingReceipt] = useState<{
+    title: string;
+    url: string;
+  } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [adding, setAdding] = useState(false);
 
   // Inline "+ Add" quick adder per variable category row
@@ -107,6 +127,22 @@ export function ExpensesSection({
   const currentCatAmount = selectedCatSummary?.amount ?? 0;
   const typedAmount = Math.max(0, Math.round(Number(amount) || 0));
 
+  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setReceiptError(null);
+    setCompressing(true);
+    try {
+      const compressed = await compressReceiptImage(file);
+      setReceiptUrl(compressed);
+    } catch (err) {
+      setReceiptError(err instanceof Error ? err.message : "Failed to load photo.");
+    } finally {
+      setCompressing(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
     if (typedAmount <= 0) return;
@@ -119,9 +155,11 @@ export function ExpensesSection({
         categoryName: cat?.name ?? categoryKey.toUpperCase(),
         amount: typedAmount,
         note: note.trim() || undefined,
+        receiptUrl: receiptUrl ?? undefined,
       });
       setAmount("");
       setNote("");
+      setReceiptUrl(null);
     } finally {
       setAdding(false);
     }
@@ -278,7 +316,7 @@ export function ExpensesSection({
           <div className="flex items-end lg:col-span-2">
             <button
               type="submit"
-              disabled={disabled || adding}
+              disabled={disabled || adding || compressing}
               className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
             >
               {adding ? (
@@ -288,6 +326,53 @@ export function ExpensesSection({
               )}
               Add to Total
             </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 lg:col-span-12">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleFileSelect}
+              className="hidden"
+            />
+            <button
+              type="button"
+              disabled={disabled || compressing}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
+            >
+              {compressing ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Camera className="h-3.5 w-3.5 text-sky-600" />
+              )}
+              {receiptUrl ? "Change Bill Photo" : "Attach Bill Photo (optional)"}
+            </button>
+            {receiptUrl && (
+              <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setViewingReceipt({ title: "Bill preview", url: receiptUrl })
+                  }
+                  className="inline-flex items-center gap-1 hover:underline"
+                >
+                  <ImageIcon className="h-3.5 w-3.5" /> Bill attached (preview)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReceiptUrl(null)}
+                  className="text-emerald-700 hover:text-rose-600"
+                  title="Remove photo"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+            {receiptError && (
+              <span className="text-xs text-rose-600">{receiptError}</span>
+            )}
           </div>
         </div>
 
@@ -800,6 +885,7 @@ export function ExpensesSection({
                     <th className="px-4 py-2.5">Date</th>
                     <th className="px-4 py-2.5">Category</th>
                     <th className="px-4 py-2.5">Note</th>
+                    <th className="px-4 py-2.5 text-center">Bill</th>
                     <th className="px-4 py-2.5 text-right">Amount</th>
                     <th className="px-4 py-2.5 text-right">Remove</th>
                   </tr>
@@ -816,6 +902,25 @@ export function ExpensesSection({
                           {exp.categoryName}
                         </td>
                         <td className="px-4 py-2.5 text-slate-500">{exp.note || "—"}</td>
+                        <td className="px-4 py-2.5 text-center">
+                          {exp.receiptUrl ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setViewingReceipt({
+                                  title: `${exp.categoryName} · ${formatTinyDate(exp.date)} · ${formatINR(exp.amount)}`,
+                                  url: exp.receiptUrl!,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-100"
+                              title="View bill photo"
+                            >
+                              <ImageIcon className="h-3.5 w-3.5" /> View
+                            </button>
+                          ) : (
+                            <span className="text-slate-300">—</span>
+                          )}
+                        </td>
                         <td className="tabular-nums px-4 py-2.5 text-right font-semibold text-slate-900">
                           {formatINR(exp.amount)}
                         </td>
@@ -838,6 +943,40 @@ export function ExpensesSection({
           )}
         </div>
       </div>
+
+      {/* Receipt Lightbox Modal */}
+      {viewingReceipt && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-xs"
+          onClick={() => setViewingReceipt(null)}
+        >
+          <div
+            className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+              <p className="truncate text-sm font-semibold text-slate-900">
+                {viewingReceipt.title}
+              </p>
+              <button
+                type="button"
+                onClick={() => setViewingReceipt(null)}
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+                aria-label="Close bill viewer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="max-h-[75vh] overflow-auto bg-slate-100 p-3">
+              <img
+                src={viewingReceipt.url}
+                alt={viewingReceipt.title}
+                className="mx-auto max-h-[68vh] rounded-xl object-contain shadow-xs"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

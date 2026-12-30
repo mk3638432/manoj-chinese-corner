@@ -26,6 +26,7 @@ import { ExpensesSection } from "./ExpensesSection";
 import { ItemsSoldSection } from "./ItemsSoldSection";
 import { ProfitCelebration } from "./ProfitCelebration";
 import { RevenueSection } from "./RevenueSection";
+import { WhatsAppSummaryButton } from "./WhatsAppSummaryButton";
 
 interface BalanceSheetClientProps {
   initialSettings: AppSettings;
@@ -315,31 +316,38 @@ export function BalanceSheetClient({
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => patchWeek("toggleStatus")}
-          className={cn(
-            "inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
-            activeWeek.status === "open"
-              ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-          )}
-          title={
-            activeWeek.status === "open"
-              ? "Open (editable). Click to lock this week and auto-create the next week."
-              : "Closed (locked, read-only). Click to reopen for editing."
-          }
-        >
-          {activeWeek.status === "open" ? (
-            <>
-              <LockOpen className="h-3 w-3" /> Open
-            </>
-          ) : (
-            <>
-              <Lock className="h-3 w-3" /> Closed
-            </>
-          )}
-        </button>
+        <div className="flex items-center gap-2">
+          <WhatsAppSummaryButton
+            businessName={initialSettings.businessName}
+            week={activeWeek}
+            fixedCostTemplates={initialSettings.fixedCostTemplates}
+          />
+          <button
+            type="button"
+            onClick={() => patchWeek("toggleStatus")}
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
+              activeWeek.status === "open"
+                ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+            )}
+            title={
+              activeWeek.status === "open"
+                ? "Open (editable). Click to lock this week and auto-create the next week."
+                : "Closed (locked, read-only). Click to reopen for editing."
+            }
+          >
+            {activeWeek.status === "open" ? (
+              <>
+                <LockOpen className="h-3 w-3" /> Open
+              </>
+            ) : (
+              <>
+                <Lock className="h-3 w-3" /> Closed
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {errorMsg && (

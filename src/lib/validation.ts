@@ -22,6 +22,14 @@ export const addVariableExpenseSchema = z.object({
   categoryName: z.string().min(1).max(80),
   amount: nonNegativeInt,
   note: z.string().max(200).optional(),
+  receiptUrl: z
+    .string()
+    .max(600_000, "Bill image is too large. Please try a smaller photo.")
+    .refine(
+      (v) => v.startsWith("data:image/jpeg;base64,") || v.startsWith("data:image/webp;base64,") || v.startsWith("data:image/png;base64,"),
+      "Invalid image format."
+    )
+    .optional(),
 });
 
 export const setVariableCategoryTotalSchema = z.object({

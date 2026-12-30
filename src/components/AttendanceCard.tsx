@@ -19,34 +19,10 @@ interface AttendanceCardProps {
   }) => Promise<void>;
 }
 
-const NEXT_STATUS: Record<AttendanceStatus, AttendanceStatus> = {
-  present: "shop_leave",
-  shop_leave: "self_leave",
-  self_leave: "present",
-};
-
-const STATUS_META: Record<
-  AttendanceStatus,
-  { short: string; label: string; className: string }
-> = {
-  present: {
-    short: "P",
-    label: "Present (100% pay)",
-    className:
-      "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
-  },
-  shop_leave: {
-    short: "O · 50%",
-    label: "Leave from our side (50% salary deducted)",
-    className:
-      "border-amber-300 bg-amber-100 text-amber-900 hover:bg-amber-200",
-  },
-  self_leave: {
-    short: "S · 0%",
-    label: "Employee self leave (100% salary deducted)",
-    className:
-      "border-rose-300 bg-rose-100 text-rose-800 hover:bg-rose-200",
-  },
+const STATUS_STYLES: Record<AttendanceStatus, string> = {
+  present: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  shop_leave: "border-amber-300 bg-amber-100 text-amber-900",
+  self_leave: "border-rose-300 bg-rose-100 text-rose-800",
 };
 
 export function AttendanceCard({
@@ -64,16 +40,16 @@ export function AttendanceCard({
 
   if (dailyStaff.length === 0) return null;
 
-  async function cycleStatus(staffKey: string, date: string, current: AttendanceStatus) {
+  async function handleChange(
+    staffKey: string,
+    date: string,
+    status: AttendanceStatus
+  ) {
     if (disabled) return;
     const cellKey = `${staffKey}_${date}`;
     setBusyCell(cellKey);
     try {
-      await onSetAttendance({
-        staffKey,
-        date,
-        status: NEXT_STATUS[current],
-      });
+      await onSetAttendance({ staffKey, date, status });
     } finally {
       setBusyCell(null);
     }
@@ -88,24 +64,25 @@ export function AttendanceCard({
             Staff Attendance &amp; Auto-Salary
           </h3>
           <p className="text-[11px] text-slate-500">
-            Tap any day to cycle status — salary reduces automatically inside Fixed Costs
+            Choose each day&apos;s status from the dropdown — salary reduces automatically
+            inside Fixed Costs
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
           <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-700">
-            P = Present (100%)
+            Present = 100%
           </span>
           <span className="rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-amber-900">
-            O = Our Side Leave (50% cut)
+            Our Side = 50% cut
           </span>
           <span className="rounded-full border border-rose-300 bg-rose-100 px-2 py-0.5 text-rose-800">
-            S = Self Leave (100% cut)
+            Self Leave = 100% cut
           </span>
         </div>
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] border-collapse text-xs">
+        <table className="w-full min-w-[920px] border-collapse text-xs">
           <thead>
             <tr className="border-b border-slate-100 bg-white text-slate-500">
               <th className="sticky left-0 z-10 bg-white px-4 py-2.5 text-left font-semibold">
@@ -124,7 +101,7 @@ export function AttendanceCard({
                     {formatTinyDate(d.date).split(",")[0]}
                     <span className="block text-[10px] font-normal opacity-80">
                       {d.date.slice(8, 10)}
-                      {isToday ? " •" : ""}
+                      {isToday ? " • Today" : ""}
                     </span>
                   </th>
                 );
@@ -165,27 +142,35 @@ export function AttendanceCard({
                   </td>
                   {week.dailyEntries.map((d) => {
                     const st: AttendanceStatus = staffMap[d.date] ?? "present";
-                    const meta = STATUS_META[st];
                     const cellKey = `${staff.key}_${d.date}`;
                     const isBusy = busyCell === cellKey;
                     return (
                       <td key={d.date} className="p-1.5 text-center">
-                        <button
-                          type="button"
-                          disabled={disabled || isBusy}
-                          onClick={() => cycleStatus(staff.key, d.date, st)}
-                          title={`${formatTinyDate(d.date)} — ${meta.label}. Click to change.`}
-                          className={cn(
-                            "mx-auto flex h-9 w-16 items-center justify-center rounded-xl border text-[11px] font-bold transition-colors disabled:opacity-50",
-                            meta.className
+                        <div className="relative mx-auto w-[104px]">
+                          <select
+                            disabled={disabled || isBusy}
+                            value={st}
+                            onChange={(e) =>
+                              handleChange(
+                                staff.key,
+                                d.date,
+                                e.target.value as AttendanceStatus
+                              )
+                            }
+                            aria-label={`${staff.weeklyLabel || staff.name} attendance on ${d.date}`}
+                            className={cn(
+                              "w-full rounded-lg border px-1.5 py-1.5 text-[11px] font-semibold focus:outline-none focus:ring-2 focus:ring-sky-400 disabled:opacity-60",
+                              STATUS_STYLES[st]
+                            )}
+                          >
+                            <option value="present">Present (100%)</option>
+                            <option value="shop_leave">Our Side (50%)</option>
+                            <option value="self_leave">Self (0%)</option>
+                          </select>
+                          {isBusy && (
+                            <Loader2 className="pointer-events-none absolute right-1.5 top-2 h-3 w-3 animate-spin text-slate-600" />
                           )}
-                        >
-                          {isBusy ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            meta.short
-                          )}
-                        </button>
+                        </div>
                       </td>
                     );
                   })}
