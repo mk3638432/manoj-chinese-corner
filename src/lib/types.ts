@@ -73,6 +73,7 @@ export interface WeeklyFixedCostItem {
   defaultAmount: number;
   amount: number;
   isOverride: boolean;
+  dailyRateOverride?: number;
   note?: string;
 }
 

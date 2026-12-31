@@ -112,7 +112,20 @@ export function AttendanceCard({
           <tbody className="divide-y divide-slate-100">
             {dailyStaff.map((staff) => {
               const staffMap = week.attendance?.[staff.key] ?? {};
-              const rate = Number(staff.rate) || 0;
+              const fcItem = week.fixedCosts.find((fc) => fc.key === staff.key);
+              const templateRate = Number(staff.rate) || 0;
+              const daysCount = Math.max(1, week.dailyEntries.length);
+
+              // Match backend effective rate: per-week override rate > template rate > overridden weekly ÷ days
+              const rate =
+                fcItem?.dailyRateOverride && fcItem.dailyRateOverride > 0
+                  ? fcItem.dailyRateOverride
+                  : templateRate > 0
+                    ? templateRate
+                    : fcItem && fcItem.amount > 0
+                      ? Math.round(fcItem.amount / daysCount)
+                      : 0;
+
               let presentDays = 0;
               let shopLeaves = 0;
               let selfLeaves = 0;

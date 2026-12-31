@@ -666,19 +666,28 @@ export async function updateFixedCostItem(
   return mutateWeek(
     weekId,
     `Set ${target?.name ?? input.key} → ${formatINR(input.amount)}`,
-    (week) => ({
-      ...week,
-      fixedCosts: week.fixedCosts.map((item) =>
-        item.key === input.key
-          ? {
-              ...item,
-              amount: input.amount,
-              isOverride: input.amount !== item.defaultAmount,
-              note: input.note !== undefined ? input.note : item.note,
-            }
-          : item
-      ),
-    })
+    (week) => {
+      const daysCount = Math.max(1, week.dailyEntries.length);
+      return {
+        ...week,
+        fixedCosts: week.fixedCosts.map((item) => {
+          if (item.key !== input.key) return item;
+          const nextDailyRate =
+            item.basis === "daily"
+              ? input.amount > 0
+                ? Math.round(input.amount / daysCount)
+                : 0
+              : item.dailyRateOverride;
+          return {
+            ...item,
+            amount: input.amount,
+            isOverride: input.amount !== item.defaultAmount,
+            dailyRateOverride: nextDailyRate,
+            note: input.note !== undefined ? input.note : item.note,
+          };
+        }),
+      };
+    }
   );
 }
 
@@ -722,7 +731,7 @@ export async function setStaffAttendance(
 ) {
   const settings = await getSettings();
   const tpl = settings.fixedCostTemplates.find((t) => t.key === input.staffKey);
-  const dailyRate = tpl ? Number(tpl.rate) || 0 : 0;
+  const templateRate = tpl ? Number(tpl.rate) || 0 : 0;
 
   const statusLabel =
     input.status === "present"
@@ -735,6 +744,19 @@ export async function setStaffAttendance(
     weekId,
     `${tpl?.weeklyLabel || tpl?.name || input.staffKey} · ${formatTinyDate(input.date)}: ${statusLabel}`,
     (week) => {
+      const daysCount = Math.max(1, week.dailyEntries.length);
+      const fcItem = week.fixedCosts.find((fc) => fc.key === input.staffKey);
+
+      // Priority: per-week saved dailyRateOverride > global template rate > derived from overridden weekly amount ÷ days
+      const effectiveDailyRate =
+        fcItem?.dailyRateOverride && fcItem.dailyRateOverride > 0
+          ? fcItem.dailyRateOverride
+          : templateRate > 0
+            ? templateRate
+            : fcItem && fcItem.amount > 0
+              ? Math.round(fcItem.amount / daysCount)
+              : 0;
+
       const nextAttendance: Record<string, Record<string, AttendanceStatus>> = {
         ...(week.attendance ?? {}),
         [input.staffKey]: {
@@ -756,26 +778,27 @@ export async function setStaffAttendance(
       }
 
       const calculatedSalary = Math.round(
-        presentDays * dailyRate + shopLeaveDays * dailyRate * 0.5
+        presentDays * effectiveDailyRate + shopLeaveDays * effectiveDailyRate * 0.5
       );
 
       const parts: string[] = [`${presentDays}P`];
       if (shopLeaveDays > 0) parts.push(`${shopLeaveDays} Our-side(50%)`);
       if (selfLeaveDays > 0) parts.push(`${selfLeaveDays} Self(0%)`);
       const note =
-        dailyRate > 0
-          ? `${parts.join(" · ")} @ ₹${dailyRate.toLocaleString("en-IN")}/day`
+        effectiveDailyRate > 0
+          ? `${parts.join(" · ")} @ ₹${effectiveDailyRate.toLocaleString("en-IN")}/day`
           : parts.join(" · ");
 
       return {
         ...week,
         attendance: nextAttendance,
         fixedCosts: week.fixedCosts.map((fc) =>
-          fc.key === input.staffKey && dailyRate > 0
+          fc.key === input.staffKey && effectiveDailyRate > 0
             ? {
                 ...fc,
                 amount: calculatedSalary,
                 isOverride: calculatedSalary !== fc.defaultAmount,
+                dailyRateOverride: effectiveDailyRate,
                 note,
               }
             : fc

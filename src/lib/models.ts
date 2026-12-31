@@ -88,6 +88,7 @@ const WeeklyFixedCostSchema = new Schema(
     defaultAmount: { type: Number, required: true, min: 0 },
     amount: { type: Number, required: true, min: 0 },
     isOverride: { type: Boolean, default: false },
+    dailyRateOverride: { type: Number, min: 0 },
     note: { type: String },
   },
   { _id: false }
